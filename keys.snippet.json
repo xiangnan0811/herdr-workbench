@@ -1,0 +1,10 @@
+{
+  "layout:workbench": {
+    "ctrl-alt-1": "sheet-tabs-omp.show-files",
+    "ctrl-alt-2": "sheet-tabs-omp.show-changes",
+    "ctrl-alt-3": "sheet-tabs-omp.show-pr",
+    "ctrl-alt-4": "sheet-tabs-omp.show-health",
+    "ctrl-alt-5": "sheet-tabs-omp.open-git-graph",
+    "ctrl-alt-0": "sheet-tabs-omp.hide-panel"
+  }
+}

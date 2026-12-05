@@ -1,0 +1,21 @@
+{
+  "place": "none",
+  "title": "Repository Health",
+  "palette": [
+    {
+      "title": "Repository Health: Save snapshot",
+      "command": "repository-health.snapshot",
+      "words": "cleanup baseline snapshot git"
+    },
+    {
+      "title": "Repository Health: Compare snapshot",
+      "command": "repository-health.compare",
+      "words": "cleanup compare snapshot git"
+    },
+    {
+      "title": "Repository Health: Refresh",
+      "command": "repository-health.refresh",
+      "words": "refresh git status"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "herdr": {
+    "version": "0.1.20",
+    "repo": "https://github.com/herdrdev/herdr-app",
+    "license": "Apache-2.0"
+  },
+  "repos": {
+    "munza/herdr-mods": {
+      "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+      "license": "Apache-2.0",
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "mods": [
+        "better-alerts",
+        "better-search",
+        "better-config",
+        "better-sidebar",
+        "better-changes",
+        "better-files",
+        "branch-pr"
+      ]
+    },
+    "JinJieBeWater/herdr-t3-inbox": {
+      "commit": "cdda2d5147980ca957093976c01f0edbd2191619",
+      "license": "Apache-2.0",
+      "mods": [
+        "t3-inbox"
+      ]
+    },
+    "rabeeh-ta/herdr-git-graph": {
+      "commit": "285dc20788e5e0a0d4383d758bfff80e9286f738",
+      "license": "MIT",
+      "mods": [
+        "git-graph"
+      ]
+    },
+    "herdrdev/herdr-app": {
+      "version": "0.1.20",
+      "license": "Apache-2.0",
+      "baseline": "mods/sheet-tabs",
+      "mods": [
+        "sheet-tabs-omp"
+      ]
+    }
+  },
+  "behavioralReferences": {
+    "alanszhang/herdr-omp-auto-tabs": {
+      "commit": "4393d50ed876eac04a5e87c398c78284b6708b53",
+      "license": null,
+      "codeCopied": false,
+      "reason": "No license file; behavior reimplemented independently."
+    }
+  }
+}

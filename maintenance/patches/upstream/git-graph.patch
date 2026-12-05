@@ -1,0 +1,7 @@
+--- a/mods/git-graph/mod.json
++++ b/mods/git-graph/mod.json
+@@ -1 +1,3 @@
+-{ "place": "none" }
++{
++  "place": "none"
++}

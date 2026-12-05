@@ -1,0 +1,42 @@
+--- a/mods/better-config/icons/check.svg
++++ b/mods/better-config/icons/check.svg
+@@ -1,3 +0,0 @@
+-<svg class="lucide lucide-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+-  <path d="M20 6 9 17l-5-5" />
+-</svg>
+--- a/mods/better-config/icons/chevron-down.svg
++++ b/mods/better-config/icons/chevron-down.svg
+@@ -1,14 +0,0 @@
+-<svg
+-  class="lucide lucide-chevron-down"
+-  xmlns="http://www.w3.org/2000/svg"
+-  width="24"
+-  height="24"
+-  viewBox="0 0 24 24"
+-  fill="none"
+-  stroke="currentColor"
+-  stroke-width="2"
+-  stroke-linecap="round"
+-  stroke-linejoin="round"
+->
+-  <path d="m6 9 6 6 6-6" />
+-</svg>
+--- a/mods/better-config/mod.json
++++ b/mods/better-config/mod.json
+@@ -7,5 +7,15 @@
+     "kind": "dialog",
+     "width": 860,
+     "height": 620
+-  }
++  },
++  "palette": [
++    {
++      "title": "Better Config",
++      "command": "mod.open",
++      "args": {
++        "name": "better-config"
++      },
++      "words": "mod settings config preferences"
++    }
++  ]
+ }

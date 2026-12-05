@@ -1,0 +1,78 @@
+--- a/sheet-tabs-omp/main.js
++++ b/sheet-tabs-omp/main.js
+@@ -111,12 +111,24 @@
+     this.showPanel(value, cx);
+   }
+ 
++  // One graph tab per Space is enough: its folder was chosen from that Space
++  // when it was opened, so selecting it again avoids duplicate tabs.
++  existingGitGraphTab(space) {
++    const tabs = new Set((space?.tabs ?? []).map((tab) => tab.id));
++    return panes().find((pane) => pane.mod === "git-graph" && tabs.has(pane.tab))?.tab ?? null;
++  }
++
+   // Git Graph's own palette uses the focused terminal's cwd, which can be a
+   // home shell even when the Space's agent is in a repository. Prefer the
+   // active tab, then the Space folder, then another pane, and only open a
+   // graph on a folder that is actually a Git work tree.
+   openGitGraph(space) {
+     if (!space) return;
++    const existing = this.existingGitGraphTab(space);
++    if (existing) {
++      run("tab.select", { id: existing });
++      return;
++    }
+     const tab = space.tabs?.find((t) => t.active)?.id;
+     const inSpace = new Set((space.tabs ?? []).map((t) => t.id));
+     const all = panes().filter((p) => inSpace.has(p.tab) && p.cwd);
+@@ -255,8 +267,8 @@
+     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
+     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
+     // Keep room for the active tab before giving any of it to the panels.
+-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
+-    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
++    const panelWidths = 64 + 86 + 56 + 72 + 56;
++    const iconWidths = 5 * 32;
+     const panelLabels = tabRoom >= 110 + panelWidths;
+     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
+     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+@@ -319,6 +331,13 @@
+         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+         .on_click((_e, cx) => this.choosePanel(space, on ? null : id, cx)).child(svg(icon).size(14)).when(panelLabels, el => el.child(label));
+     };
++    const graphOn = Boolean(allPanes.find(pane => pane.tab === selected && pane.mod === "git-graph"));
++    const graphButton = h_flex().id("panel-git-graph").h(28).px(9).gap(6).flex_none().items_center().rounded(7)
++      .accessibility_label("Git Graph").tooltip("Git Graph").text_size(12.5)
++      .when(graphOn, el => el.bg(t.selected)).text_color(graphOn ? t.foreground : t.muted)
++      .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
++      .on_click(() => this.openGitGraph(space)).child(svg("mods/git-graph/icons/graph.svg").size(14))
++      .when(panelLabels, el => el.child("Graph"));
+     const windowIcon = name => svg(`mods/tabs/win-${name}.svg`).size(windows && !compact ? 16 : 14);
+     const captionSize = compact ? 20 : windows ? 28 : 22;
+     return h_flex().id("sheet-tab-row").relative().size_full().min_w(0).pl(left).pr(right)
+@@ -346,6 +365,9 @@
+       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
+         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
+         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
++        .when(panelIcons && enabled.includes("pull-requests"), el => el.child(panelButton("pull-requests", "PR", "mods/workspace-chrome/git-branch.svg")))
++        .when(panelIcons && enabled.includes("health"), el => el.child(panelButton("health", "Health", "mods/workspace-chrome/circle-check.svg")))
++        .when(panelIcons, el => el.child(graphButton))
+         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
+           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
+           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))
+--- a/keys.json
++++ b/keys.json
+@@ -72,5 +72,13 @@
+     "ctrl-v": "terminal.paste_image",
+     "ctrl-insert": "terminal.copy",
+     "shift-insert": "terminal.paste"
++  },
++  "layout:main-mods": {
++    "ctrl-alt-1": "sheet-tabs-omp.show-files",
++    "ctrl-alt-2": "sheet-tabs-omp.show-changes",
++    "ctrl-alt-3": "sheet-tabs-omp.show-pr",
++    "ctrl-alt-4": "sheet-tabs-omp.show-health",
++    "ctrl-alt-5": "sheet-tabs-omp.open-git-graph",
++    "ctrl-alt-0": "sheet-tabs-omp.hide-panel"
+   }
+ }

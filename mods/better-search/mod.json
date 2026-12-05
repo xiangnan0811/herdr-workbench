@@ -1,0 +1,23 @@
+{
+  "$schema": "./mod.schema.json",
+  "version": "0.1.0",
+  "place": "none",
+  "title": "Better Search",
+  "overlay": {
+    "kind": "popup",
+    "at": "top",
+    "offset": 40,
+    "width": 680,
+    "height": 0.8
+  },
+  "palette": [
+    {
+      "title": "Better Search",
+      "command": "mod.open",
+      "args": {
+        "name": "better-search"
+      },
+      "words": "search files agents spaces commands output pr issues"
+    }
+  ]
+}

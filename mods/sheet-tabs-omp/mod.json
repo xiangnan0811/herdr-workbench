@@ -1,0 +1,40 @@
+{
+  "place": "none",
+  "title": "Sheet tabs",
+  "cloned_from": {
+    "name": "sheet-tabs",
+    "version": "0.1.20"
+  },
+  "palette": [
+    {
+      "title": "Engineering: Files",
+      "command": "sheet-tabs-omp.show-files",
+      "words": "files tree preview engineering panel"
+    },
+    {
+      "title": "Engineering: Changes",
+      "command": "sheet-tabs-omp.show-changes",
+      "words": "changes diff staged engineering panel"
+    },
+    {
+      "title": "Branch PR",
+      "command": "sheet-tabs-omp.show-pr",
+      "words": "pull request github checks reviews ci engineering panel"
+    },
+    {
+      "title": "Repository Health",
+      "command": "sheet-tabs-omp.show-health",
+      "words": "repository health git status worktree branches stash unpushed engineering panel"
+    },
+    {
+      "title": "Engineering Panel: Hide",
+      "command": "sheet-tabs-omp.hide-panel",
+      "words": "hide close engineering panel right"
+    },
+    {
+      "title": "Git Graph",
+      "command": "sheet-tabs-omp.open-git-graph",
+      "words": "git history branches graph"
+    }
+  ]
+}

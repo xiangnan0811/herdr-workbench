@@ -1,0 +1,390 @@
+--- a/mods/better-changes/git/model.js
++++ b/mods/better-changes/git/model.js
+@@ -1,7 +1,38 @@
+ // Pure transformations: Git output → changed files → tree/diff display rows.
+ // No Herdr APIs or filesystem access belong here, so parsing stays testable.
+ 
+-/** Parse `git diff --numstat -z` without losing tabs inside filenames. */
++/** Parse `git worktree list --porcelain -z` into plain rows. */
++export function parseWorktrees(text) {
++  return text
++    .split("\0\0")
++    .filter((record) => record.length > 0)
++    .map((record) => {
++      const row = {
++        path: null,
++        head: null,
++        branch: null,
++        detached: false,
++        bare: false,
++        locked: null,
++        prunable: null,
++      };
++      for (const field of record.split("\0")) {
++        if (field.startsWith("worktree ")) row.path = field.slice(9);
++        else if (field.startsWith("HEAD ")) row.head = field.slice(5);
++        else if (field.startsWith("branch ")) row.branch = field.slice(7).replace(/^refs\/heads\//, "");
++        else if (field === "detached") row.detached = true;
++        else if (field === "bare") row.bare = true;
++        else if (field === "locked") row.locked = "";
++        else if (field.startsWith("locked ")) row.locked = field.slice(7);
++        else if (field === "prunable") row.prunable = "";
++        else if (field.startsWith("prunable ")) row.prunable = field.slice(9);
++      }
++      return row;
++    })
++    .filter((row) => Boolean(row.path));
++}
++
++
+ function parseNumstat(text) {
+   // Filenames such as "constructor" and "__proto__" must be ordinary keys.
+   const stats = Object.create(null);
+--- a/mods/better-changes/git/reads.js
++++ b/mods/better-changes/git/reads.js
+@@ -1,11 +1,19 @@
+ // Reading from Git, with no view state: each function takes a `git(args)` runner
+ // and returns plain data. Nothing here fetches, so it all reads the last fetch.
+-import { changedFiles, parseLog, commitFiles, githubRepo } from "./model.js";
++import { changedFiles, parseLog, commitFiles, githubRepo, parseWorktrees } from "./model.js";
+ 
+ const NO_HELPERS = ["--no-renames", "--no-ext-diff", "--no-textconv"];
+ const LOG_FORMAT = "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%s%x00%b%x1e";
+ 
+ const lines = (text) => text.split("\n").filter(Boolean);
++
++// Every checkout Git has registered, in Git's order (the main worktree first).
++// A prunable record is still returned so the UI can show it as unavailable.
++export async function readWorktrees(git) {
++  const result = await git(["worktree", "list", "--porcelain", "-z"]);
++  if (result.code !== 0) return [];
++  return parseWorktrees(result.stdout);
++}
+ 
+ export async function readStatus(git) {
+   const status = await git([
+--- a/mods/better-changes/git/repository.js
++++ b/mods/better-changes/git/repository.js
+@@ -9,6 +9,7 @@
+   readBehind,
+   readLog,
+   readCommitFiles,
++  readWorktrees,
+ } from "./reads.js";
+ 
+ // Reads must not take optional index locks or start fsmonitor helpers.
+@@ -20,6 +21,30 @@
+   "diff.autoRefreshIndex=false",
+ ];
+ const BULK_PATHS = 200; // Per command, to stay under the system's argument limit.
++
++function normalizePath(path) {
++  return String(path ?? "").replace(/\/+$/, "");
++}
++
++function pathInside(path, folder) {
++  const p = normalizePath(path);
++  const f = normalizePath(folder);
++  return Boolean(p && f && (f === p || f.startsWith(`${p}/`)));
++}
++
++function activeTerminal() {
++  const space = spaces().find((s) => s.active);
++  if (!space) return null;
++  const tab = space.tabs?.find((t) => t.active)?.id;
++  const candidates = panes().filter((p) => p.tab === tab && p.cwd);
++  const pane = candidates.find((p) => p.focused) ?? candidates[0];
++  return pane ? { tab, pane: pane.pane, cwd: pane.cwd } : null;
++}
++
++function activeSignature() {
++  const terminal = activeTerminal();
++  return terminal ? `${terminal.tab}|${terminal.pane}|${terminal.cwd}` : "";
++}
+ 
+ // The active terminal's folder, or the repository saved for our own diff tab,
+ // since a mod pane has no terminal folder.
+@@ -44,14 +69,77 @@
+ export const gitMethods = {
+   // ── Repository ────────────────────────────────────────────────────────────
+ 
++  ensureChoiceState() {
++    if (!this.repoChoices) this.repoChoices = new Map();
++    if (!this.lastActive) this.lastActive = new Map();
++  },
++
+   location() {
++    this.ensureChoiceState();
+     if (this.mode === "diff")
+       return (
+         (shared("better-changes.diff-tabs") ?? {})[this.diffSpace]?.source ??
+         this.source ??
+         activeLocation()
+       );
++    const space = spaces().find((s) => s.active);
++    const choice = space ? this.repoChoices.get(space.id) : null;
++    if (choice?.path) return { cwd: choice.path, on: choice.on ?? space?.machine ?? null };
+     return this.source ?? activeLocation();
++  },
++
++  currentRepoChoice() {
++    this.ensureChoiceState();
++    const space = spaces().find((s) => s.active);
++    return space ? this.repoChoices.get(space.id) ?? null : null;
++  },
++
++  // Pick the main checkout or one of its registered worktrees. Choices are
++  // remembered per Space, but a terminal move away from the selected checkout
++  // clears the pin so this never keeps operating on a checkout the person left.
++  chooseRepo(worktree, cx) {
++    this.ensureChoiceState();
++    if (!worktree?.path) return;
++    const space = spaces().find((s) => s.active);
++    if (!space) return;
++    this.repoChoices.set(space.id, {
++      path: worktree.path,
++      on: this.on ?? space.machine ?? null,
++    });
++    this.lastActive.set(space.id, activeSignature());
++    this.repoMenuOpen = false;
++    this.refresh(cx);
++  },
++
++  clearRepoChoice(cx) {
++    this.ensureChoiceState();
++    const space = spaces().find((s) => s.active);
++    if (!space) return;
++    this.repoChoices.delete(space.id);
++    this.lastActive.delete(space.id);
++    this.repoMenuOpen = false;
++    this.refresh(cx);
++  },
++
++  // A manual worktree choice stays while the same terminal is there, or while
++  // another terminal points inside that checkout. Any move to a different
++  // checkout drops the pin; otherwise Stage/Commit could silently target the
++  // worktree the person left. A mod tab has no terminal, so it keeps the pin.
++  guardRepoChoice() {
++    this.ensureChoiceState();
++    const space = spaces().find((s) => s.active);
++    if (!space) return false;
++    const choice = this.repoChoices.get(space.id);
++    if (!choice) return false;
++    const terminal = activeTerminal();
++    const signature = activeSignature();
++    const previous = this.lastActive.get(space.id);
++    this.lastActive.set(space.id, signature);
++    if (terminal && previous !== undefined && previous !== signature && !pathInside(terminal.cwd, choice.path)) {
++      this.repoChoices.delete(space.id);
++      return true;
++    }
++    return false;
+   },
+ 
+   // Both folder and machine: the same path on two machines is two repositories.
+@@ -93,6 +181,7 @@
+   startNewContext(context) {
+     this.context = context;
+     this.root = null;
++    this.worktrees = [];
+     this.files = [];
+     this.committed = null;
+     this.path = null;
+@@ -119,14 +208,29 @@
+     const top = await this.git(["rev-parse", "--show-toplevel"], cwd, on);
+     if (!this.isCurrent(context)) return;
+     if (top.code !== 0) {
++      this.ensureChoiceState();
+       this.root = null;
+       this.files = [];
++      const space = spaces().find((s) => s.active);
++      const choice = space ? this.repoChoices.get(space.id) : null;
++      if (choice?.path === cwd) this.repoChoices.delete(space.id);
+       this.error = "Not a Git repository";
+       return;
+     }
+ 
++    this.ensureChoiceState();
+     const root = top.stdout.trim();
+     const git = (args) => this.git(args, root, on);
++    const worktrees = await readWorktrees(git);
++    if (!this.isCurrent(context)) return;
++    this.worktrees = worktrees.length
++      ? worktrees
++      : [{ path: root, head: null, branch: null, detached: false, bare: false, locked: null, prunable: null }];
++    const space = spaces().find((s) => s.active);
++    const choice = space ? this.repoChoices.get(space.id) : null;
++    if (choice && worktrees.length && !worktrees.some((w) => w.path === choice.path)) {
++      this.repoChoices.delete(space.id);
++    }
+     const status = await readStatus(git);
+     if (!this.isCurrent(context)) return;
+     this.storeStatus(root, on, status);
+--- a/mods/better-changes/main.js
++++ b/mods/better-changes/main.js
+@@ -63,6 +63,11 @@
+     if (this.mode === "sidebar") setShared("better-changes.diff-layout", this.diffLayout);
+     this.menuOpen = false;
+     this.menuFocus = cx.focus_handle();
++    this.repoMenuOpen = false;
++    this.repoMenuFocus = cx.focus_handle();
++    this.repoChoices = new Map();
++    this.lastActive = new Map();
++    this.worktrees = [];
+     this.closed = new Set();
+     this.collapsed = new Set(savedCollapsed());
+     this.files = [];
+@@ -176,6 +181,7 @@
+   }
+ 
+   follow(cx) {
++    if (this.mode === "sidebar") this.guardRepoChoice();
+     const style = shared("better-changes.diff-layout");
+     if (style && style !== this.diffLayout) {
+       this.diffLayout = style;
+--- a/mods/better-changes/mod.json
++++ b/mods/better-changes/mod.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "./mod.schema.json",
+   "version": "2.7.0",
+-  "place": "right",
++  "place": "none",
+   "size": 368,
+   "title": "Better Changes",
+   "overlay": {
+@@ -9,5 +9,10 @@
+     "width": 1,
+     "height": 1,
+     "frame": "none"
++  },
++  "settings": {
++    "default": {
++      "diff": "split"
++    }
+   }
+ }
+--- a/mods/better-changes/views/sidebar.js
++++ b/mods/better-changes/views/sidebar.js
+@@ -12,6 +12,7 @@
+   Panel,
+   PanelHeader,
+   HeaderTab,
++  Icon,
+   IconButton,
+   TextButton,
+   GroupHeader,
+@@ -32,6 +33,8 @@
+   { id: "flat", label: "Flat", icon: "flat" },
+   { id: "tree", label: "Tree", icon: "tree" },
+ ];
++const baseName = (path) => path.split("/").filter(Boolean).pop() ?? path;
++
+ const LAYOUTS = [
+   { id: "inline", label: "Inline", icon: "diff-inline" },
+   { id: "split", label: "Side by side", icon: "diff-split" },
+@@ -74,6 +77,7 @@
+     if (this.mode === "diff") return this.renderDiff();
+     return Panel({ id: "better-changes" })
+       .child(this.renderHeader())
++      .child(this.renderRepoSelector())
+       .child(
+         this.tab === "commit"
+           ? this.selectedCommit
+@@ -106,8 +110,8 @@
+           .child(
+             HeaderTab({
+               id: "tab-commit",
+-              label: "Commits",
+-              count: unpushed,
++              label: "History",
++              count: unpushed > 0 ? `↑${unpushed}` : null,
+               active: this.tab === "commit",
+               onClick: (cx) => this.setTab("commit", cx),
+             }),
+@@ -142,6 +146,85 @@
+     }
+     this.refreshSpinning = false;
+     cx.notify();
++  },
++
++  repoLabel() {
++    const path = this.currentRepoChoice()?.path ?? this.root;
++    const current = this.worktrees.find((w) => w.path === path);
++    const branch = current?.branch ?? (current?.detached ? "detached" : null) ?? this.branch;
++    const name = path ? baseName(path) : null;
++    if (!name) return "Repository";
++    return branch && branch !== name ? `${name} · ${branch}` : name;
++  },
++
++  // A worktree is a checkout, not a branch; the menu deliberately lists the
++  // main checkout and every registered, accessible worktree separately.
++  renderRepoSelector() {
++    const worktrees = this.worktrees.filter((w) => !w.prunable);
++    if (worktrees.length < 2) return div();
++    const choice = this.currentRepoChoice();
++    const t = theme();
++    return h_flex()
++      .h(32)
++      .flex_none()
++      .px(10)
++      .gap(6)
++      .items_center()
++      .border_b(1)
++      .border_color(t.border)
++      .child(div().flex_1().min_w(0).text_size(TEXT.caption).text_color(t.dim).child("Repository"))
++      .child(
++        Menu({
++          id: "repo-menu",
++          open: this.repoMenuOpen,
++          focus: this.repoMenuFocus,
++          width: 300,
++          onOpenChange: (open, cx) => {
++            this.repoMenuOpen = open;
++            cx.notify();
++          },
++          trigger: h_flex()
++            .id("repo-trigger")
++            .max_w(220)
++            .min_w(0)
++            .h(24)
++            .px(6)
++            .gap(4)
++            .items_center()
++            .rounded(6)
++            .text_size(TEXT.caption)
++            .text_color(t.foreground)
++            .cursor_pointer()
++            .hover((s) => s.bg(t.hover))
++            .child(div().truncate().child(this.repoLabel()))
++            .child(Icon("chevron-down", 12).text_color(t.dim)),
++          children: [
++            MenuOption({
++              id: "repo-follow",
++              icon: "refresh",
++              label: "Follow active terminal",
++              selected: !choice,
++              onClick: (cx) => {
++                this.clearRepoChoice(cx);
++                cx.notify();
++              },
++            }),
++            MenuLabel("Pin a checkout"),
++            ...worktrees.map((worktree, index) =>
++              MenuOption({
++                id: `repo-${index}`,
++                icon: "tree",
++                label: `${index === 0 ? "main" : "worktree"} · ${worktree.branch ?? (worktree.detached ? "detached" : "?")} · ${baseName(worktree.path)}`,
++                selected: choice ? worktree.path === choice.path : worktree.path === this.root,
++                onClick: (cx) => {
++                  this.chooseRepo(worktree, cx);
++                  cx.notify();
++                },
++              }),
++            ),
++          ],
++        }),
++      );
+   },
+ 
+   renderMore() {

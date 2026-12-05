@@ -1,0 +1,19 @@
+--- a/mods/better-search/mod.json
++++ b/mods/better-search/mod.json
+@@ -9,5 +9,15 @@
+     "offset": 40,
+     "width": 680,
+     "height": 0.8
+-  }
++  },
++  "palette": [
++    {
++      "title": "Better Search",
++      "command": "mod.open",
++      "args": {
++        "name": "better-search"
++      },
++      "words": "search files agents spaces commands output pr issues"
++    }
++  ]
+ }

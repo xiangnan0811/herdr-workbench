@@ -1,0 +1,36 @@
+--- a/mods/better-sidebar/views/spaces.js
++++ b/mods/better-sidebar/views/spaces.js
+@@ -1038,13 +1038,21 @@
+   }
+ 
+   rowTitle(w, g, tree, t) {
++    // Same-named spaces are real separate sessions: keep their actual folder
++    // and branch visible without merging or renaming either one.
++    const identity = [w.name, w.folder ?? "", g?.branch ? `branch: ${g.branch}` : ""].filter(Boolean).join("\n");
++    const duplicate = this.duplicateNames?.has(w.name);
++    const folder = w.folder ? w.folder.replace(/^\/home\/[^/]+\//, "").split("/").slice(-2).join("/") : "";
+     return h_flex()
+       .gap(9)
+       .items_center()
+       .when(Boolean(tree), (el) => el.when(!this.under, (e) => e.pl(22)).child(Icon("branch", 13).text_color(t.dim)))
+       .when(!tree, (el) => el.child(this.avatar(w, t)))
+       .child(
+-        div().flex_initial().min_w(48).truncate().tooltip(w.name).text_color(t.foreground).child(w.name),
++        div().flex_initial().min_w(48).truncate().tooltip(identity).text_color(t.foreground).child(w.name),
++      )
++      .when(Boolean(duplicate && folder), (el) =>
++        el.child(div().max_w(86).truncate().text_size(10).text_color(t.dim).child(folder)),
+       )
+       .child(this.branchName(g, w.name, t))
+       .child(this.gitTail(g, w.active, t, w));
+@@ -1251,6 +1259,10 @@
+   }
+ 
+   renderBody(t, collapsed) {
++    const sp = this.renderFrame?.sp ?? spaces();
++    const names = new Map();
++    for (const space of sp) names.set(space.name, (names.get(space.name) ?? 0) + 1);
++    this.duplicateNames = new Set([...names].filter(([, count]) => count > 1).map(([name]) => name));
+     const rows = [...(this.above?.() ?? []), ...this.grouped(t, collapsed)];
+     this.revealShown(rows);
+     return v_flex()

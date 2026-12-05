@@ -1,0 +1,11 @@
+node_modules/
+.tmp/
+*.log
+.DS_Store
+
+# Herdr generates these on check/run.
+gpui-kit.d.ts
+jsconfig.json
+
+# Built from third_party/munza-herdr-mods/branch-pr-helper.
+mods/branch-pr/bin/

@@ -1,0 +1,293 @@
+{
+  "schema": 1,
+  "workbench": {
+    "name": "herdr-workbench",
+    "version": "0.1.0",
+    "license": "Apache-2.0"
+  },
+  "herdr": {
+    "version": "0.1.20",
+    "tested": "0.1.20",
+    "minimum": "0.1.20",
+    "source": "https://github.com/herdrdev/herdr-app"
+  },
+  "layout": {
+    "name": "workbench",
+    "file": "layouts/workbench.json",
+    "keys": "keys.snippet.json",
+    "settingsExample": "config/settings.example.json",
+    "preview": "preview.png"
+  },
+  "mods": {
+    "better-alerts": {
+      "version": "1.2.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 Tawsif Aqib",
+      "sourceDoc": "mods/better-alerts/SOURCE.md",
+      "installFolder": "mods/better-alerts",
+      "localChanges": [
+        "Bounded notify-send queue with timeout, deduplication and stale-event checks.",
+        "mod.json adds timeout=120s, max=4 and a palette entry."
+      ],
+      "integrity": {
+        "files": 6,
+        "sha256": "c958c486711bcedd84dbf7b4c94c30a6dc3bd1121248754cf4c4a6a9e7713c33"
+      },
+      "upstream": {
+        "repo": "munza/herdr-mods",
+        "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+        "path": "better-alerts/mods/better-alerts"
+      },
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "patch": "maintenance/patches/upstream/better-alerts.patch"
+    },
+    "better-search": {
+      "version": "0.1.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 Tawsif Aqib",
+      "sourceDoc": "mods/better-search/SOURCE.md",
+      "installFolder": "mods/better-search",
+      "localChanges": [
+        "mod.json adds the Search palette entry; JavaScript is unchanged."
+      ],
+      "integrity": {
+        "files": 6,
+        "sha256": "5529c5984c02979228b30bfc8905d0c9ab6d4716a8907ced32915a04053d0e2c"
+      },
+      "upstream": {
+        "repo": "munza/herdr-mods",
+        "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+        "path": "better-search/mods/better-search"
+      },
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "patch": "maintenance/patches/upstream/better-search.patch"
+    },
+    "better-config": {
+      "version": "0.4.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 Tawsif Aqib",
+      "sourceDoc": "mods/better-config/SOURCE.md",
+      "installFolder": "mods/better-config",
+      "localChanges": [
+        "mod.json adds the Config palette entry; JavaScript is unchanged.",
+        "Follows the live install, which omits two upstream icon references."
+      ],
+      "integrity": {
+        "files": 6,
+        "sha256": "5edfbc6c98477e6dd63d710e1189147bde06ef186141aca21bed4749e56b12b5"
+      },
+      "upstream": {
+        "repo": "munza/herdr-mods",
+        "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+        "path": "better-config/mods/better-config"
+      },
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "patch": "maintenance/patches/upstream/better-config.patch"
+    },
+    "better-sidebar": {
+      "version": "3.10.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 Tawsif Aqib",
+      "sourceDoc": "mods/better-sidebar/SOURCE.md",
+      "installFolder": "mods/better-sidebar",
+      "localChanges": [
+        "Same-name space disambiguation with folder/branch suffix and tooltip.",
+        "Home-directory shortening no longer depends on a single hard-coded path."
+      ],
+      "integrity": {
+        "files": 38,
+        "sha256": "73cb32454386c4025f3de6e26f8d238e2b41cce48426d4ad25108ec3cfb24fe3"
+      },
+      "upstream": {
+        "repo": "munza/herdr-mods",
+        "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+        "path": "better-sidebar/mods/better-sidebar"
+      },
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "patch": "maintenance/patches/upstream/better-sidebar.patch"
+    },
+    "t3-inbox": {
+      "version": "0.0.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "No explicit copyright line in the LICENSE file",
+      "sourceDoc": "mods/t3-inbox/SOURCE.md",
+      "installFolder": "mods/t3-inbox",
+      "localChanges": [],
+      "integrity": {
+        "files": 63,
+        "sha256": "efcaf6c5c8bacf1e4bf407186033049cb19d35def9500e153fc4747808f14d4b"
+      },
+      "upstream": {
+        "repo": "JinJieBeWater/herdr-t3-inbox",
+        "commit": "cdda2d5147980ca957093976c01f0edbd2191619",
+        "path": "mods/t3-inbox"
+      }
+    },
+    "better-changes": {
+      "version": "2.7.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 Tawsif Aqib",
+      "sourceDoc": "mods/better-changes/SOURCE.md",
+      "installFolder": "mods/better-changes",
+      "localChanges": [
+        "Worktree selector and per-Space pin/follow guard.",
+        "History label, up-arrow count badge and place-none handling.",
+        "Split-diff default and sidebar view changes."
+      ],
+      "integrity": {
+        "files": 36,
+        "sha256": "eda0219c78375a608310818e3fd8c614ecaaa4d10410bd75fea67f06072f843c"
+      },
+      "upstream": {
+        "repo": "munza/herdr-mods",
+        "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+        "path": "better-changes/mods/better-changes"
+      },
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "patch": "maintenance/patches/upstream/better-changes.patch"
+    },
+    "better-files": {
+      "version": "1.7.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 Tawsif Aqib",
+      "sourceDoc": "mods/better-files/SOURCE.md",
+      "installFolder": "mods/better-files",
+      "localChanges": [],
+      "integrity": {
+        "files": 37,
+        "sha256": "323c51357c95b9a5ecf7f3e7f33fbf777c2e2411e1007a993751b1155d2a655f"
+      },
+      "upstream": {
+        "repo": "munza/herdr-mods",
+        "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+        "path": "better-files/mods/better-files"
+      },
+      "notice": "third_party/munza-herdr-mods/NOTICE"
+    },
+    "git-graph": {
+      "version": "0.0.0",
+      "kind": "third-party",
+      "license": "MIT",
+      "copyright": "Copyright 2026 Rabeeh T A",
+      "sourceDoc": "mods/git-graph/SOURCE.md",
+      "installFolder": "mods/git-graph",
+      "localChanges": [
+        "mod.json formatting/whitespace only."
+      ],
+      "integrity": {
+        "files": 37,
+        "sha256": "4e422bb6c4bc3ac81855c64f166c287acc51d0bfc5ad54ce2a4330a3ce71c3e6"
+      },
+      "upstream": {
+        "repo": "rabeeh-ta/herdr-git-graph",
+        "commit": "285dc20788e5e0a0d4383d758bfff80e9286f738",
+        "path": "mods/git-graph"
+      },
+      "notice": "third_party/rabeeh-ta-herdr-git-graph/LICENSE-lucide.txt",
+      "patch": "maintenance/patches/upstream/git-graph.patch"
+    },
+    "branch-pr": {
+      "version": "2.6.0",
+      "kind": "third-party",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 Tawsif Aqib",
+      "sourceDoc": "mods/branch-pr/SOURCE.md",
+      "installFolder": "mods/branch-pr",
+      "localChanges": [
+        "Context key includes all pane branches; 1.5s poll, 250ms ask, 5s Git HEAD probe.",
+        "Prebuilt helper is not vendored; Apache-2.0 Go source is built by the installer."
+      ],
+      "integrity": {
+        "files": 41,
+        "sha256": "2cce3e734691dd655ac80e898bce1636ab23ed5147e55b32c60fb308f8dae958"
+      },
+      "upstream": {
+        "repo": "munza/herdr-mods",
+        "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
+        "path": "branch-pr/mods/branch-pr"
+      },
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "build": "third_party/munza-herdr-mods/branch-pr-helper",
+      "patch": "maintenance/patches/upstream/branch-pr.patch"
+    },
+    "sheet-tabs-omp": {
+      "version": "0.0.0",
+      "kind": "derived",
+      "license": "Apache-2.0",
+      "copyright": "Herdr Desktop contributors; OMP modifications by herdr-workbench contributors",
+      "sourceDoc": "mods/sheet-tabs-omp/SOURCE.md",
+      "installFolder": "mods/sheet-tabs-omp",
+      "localChanges": [
+        "Engineering toolbar/palette adds Files, Changes, PR, Health, Graph, Hide panel and Graph tab reuse.",
+        "OMP tab naming uses the independently written title.js parser.",
+        "Visual assets are carried from the live baseline."
+      ],
+      "integrity": {
+        "files": 9,
+        "sha256": "2837bac167b4b337a0fa0f3bdf1a699d54b196d3c827a3f23e199685fc892cfb"
+      },
+      "upstream": {
+        "repo": "herdrdev/herdr-app",
+        "commit": "0.1.20",
+        "path": "mods/sheet-tabs"
+      },
+      "reference": "alanszhang/herdr-omp-auto-tabs@4393d50ed876eac04a5e87c398c78284b6708b53 (no license; no code copied)",
+      "patch": "maintenance/patches/upstream/sheet-tabs-omp.patch"
+    },
+    "repository-health": {
+      "version": "0.1.0",
+      "kind": "original",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 herdr-workbench contributors",
+      "sourceDoc": "mods/repository-health/SOURCE.md",
+      "installFolder": "mods/repository-health",
+      "localChanges": [
+        "Original read-only repository health mod."
+      ],
+      "integrity": {
+        "files": 4,
+        "sha256": "0f9b4665adeba98a15cbdbeab46d2f8b9854aea632268bbbb143a8960481a453"
+      },
+      "standalone": {
+        "ready": true,
+        "dependsOnLayout": false,
+        "dependsOnOtherMods": false,
+        "note": "Read-only; no imports from workbench mods. Can be published as a separate Gallery mod with its own preview and RECIPE."
+      }
+    }
+  },
+  "optional": {
+    "omp": {
+      "mods": [
+        "sheet-tabs-omp"
+      ],
+      "fallback": "Core mods remain usable; tab naming and OMP palette entries are inert without OMP."
+    },
+    "gh": {
+      "mods": [
+        "branch-pr"
+      ],
+      "fallback": "Branch PR reports that gh is unavailable; other mods keep working."
+    },
+    "font": {
+      "name": "Maple Mono NF CN",
+      "fallback": "Herdr falls back to the configured/system monospace font."
+    }
+  },
+  "generatedFiles": {
+    "excluded": [
+      "gpui-kit.d.ts",
+      "jsconfig.json",
+      "mods/branch-pr/bin/herdr-pr"
+    ],
+    "reason": "Herdr generates the .d.ts/jsconfig files on check/run; the Branch PR helper is built from vendored source. Committing them adds about 14 MB without improving portability."
+  },
+  "rollback": "docs/ROLLBACK.md"
+}
