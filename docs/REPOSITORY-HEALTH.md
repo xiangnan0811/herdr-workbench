@@ -14,9 +14,9 @@ copy of its source.
 - `mod.json` exposes palette commands and `place: "none"`; a layout decides where
   to show the panel.
 
-The four files are `main.js`, `parse.js`, `mod.json`, and `SOURCE.md`. The pure
-parsers in `parse.js` have no Herdr or filesystem access and can be unit-tested
-independently.
+The five files are `main.js`, `parse.js`, `i18n.js`, `mod.json`, and
+`SOURCE.md`. The pure parsers in `parse.js` and the string catalog in `i18n.js`
+have no Herdr or filesystem access and can be unit-tested independently.
 
 ## What it reads
 
@@ -46,8 +46,15 @@ worktree. It does not call `gh`; PR state belongs to Branch PR.
   later, and see added/removed/changed files, worktrees, branches, stashes, and
   unpushed commits. Snapshots are evidence only; they do not delete anything.
 
-The UI copy is currently Chinese, matching the original working configuration.
-It is not a functional dependency.
+The UI copy defaults to **English** in this public package. A layout can pass
+`props.language` as `zh-CN` or `zh` to show Simplified Chinese; unknown values
+fall back to English. There is no i18n framework and no additional dependency.
+The personal reference layout may keep Chinese copy locally; the public layout
+does not force it.
+
+```json
+{ "mod": "repository-health", "props": { "language": "zh-CN" } }
+```
 
 ## Standalone install
 
@@ -73,9 +80,9 @@ source copy.
 
 Migration rules:
 
-1. Move, do not copy, `main.js`, `parse.js`, and `mod.json`.
+1. Move, do not copy, `main.js`, `parse.js`, `i18n.js`, and `mod.json`.
 2. Keep the localStorage key stable so existing snapshots survive.
-3. Move the parser tests with the code.
+3. Move the parser and language tests with the code.
 4. Update `maintenance/mods-manifest.json`, `upstream-lock.json`, and the layout
    only after the standalone package passes `herdr-app check`.
 5. Do not keep the workbench copy as a vendored duplicate.

@@ -160,7 +160,7 @@ export default class Tabs extends View {
       }
       notify({
         title: "Git Graph",
-        body: "当前 Space 没有 Git 仓库。先聚焦项目终端，或从项目仓库打开。",
+        body: "This Space has no Git repository. Focus a project terminal or open one from a repository.",
         level: "warning",
       });
     })().catch(() => {});
@@ -284,7 +284,7 @@ export default class Tabs extends View {
     const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
     const sheetInk = sheetColor && inkOn(sheetColor);
     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
-    const foot = side => svg(`mods/sheet-tabs-omp/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
+    const foot = side => svg(`mods/workbench-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
     const item = (c, i) => {
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;

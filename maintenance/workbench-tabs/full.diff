@@ -1,0 +1,319 @@
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' '--exclude=node_modules' <herdr-app-home>/mods/sheet-tabs/main.js <repo>/mods/workbench-tabs/main.js
+--- <herdr-app-home>/mods/sheet-tabs/main.js	2026-12-04 08:16:41.700688474 +0800
++++ <repo>/mods/workbench-tabs/main.js	2026-12-05 15:41:04.202685324 +0800
+@@ -1,7 +1,8 @@
+ import { View, div, svg, image } from "gpui-kit";
+ import { Button, h_flex, Scrollbar, ScrollHandle } from "gpui-base";
+-import { spaces, panes, checking, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
++import { spaces, panes, checking, run, openOverlay, theme, window, shared, setShared, layout, settings, nextCommand, exec, notify } from "herdr";
+ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
++import { syncOmpNames } from "./names.js";
+ 
+ 
+ // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
+@@ -50,10 +51,36 @@
+ }
+ 
+ export default class Tabs extends View {
+-  init() {
++  init(_props, cx) {
++    this.closed = false;
+     this.pressed = null;
+     this.scroll = ScrollHandle.new();
+     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
++    // Only OMP tabs are renamed; the 3 s tick writes only when a title changes.
++    syncOmpNames();
++    cx.timer.every(3000, () => syncOmpNames());
++    if (!checking()) cx.spawn(async (cx) => {
++      try {
++        for (;;) {
++          const delivered = await nextCommand();
++          if (this.closed) return;
++          const command = delivered.includes(".") ? delivered.slice(delivered.lastIndexOf(".") + 1) : delivered;
++          const space = spaces().find(s => s.active);
++          if (command === "show-files") this.choosePanel(space, "files", cx);
++          else if (command === "show-changes") this.choosePanel(space, "changes", cx);
++          else if (command === "show-pr") this.choosePanel(space, "pull-requests", cx);
++          else if (command === "show-health") this.choosePanel(space, "health", cx);
++          else if (command === "hide-panel") this.choosePanel(space, null, cx);
++          else if (command === "open-git-graph") this.openGitGraph(space);
++        }
++      } catch {
++        // The view is gone (reload/close); the host drops the pending command.
++      }
++    });
++  }
++
++  close() {
++    this.closed = true;
+   }
+ 
+   savePanel(space, value) {
+@@ -84,6 +111,61 @@
+     this.showPanel(value, cx);
+   }
+ 
++  // One graph tab per Space is enough: its folder was chosen from that Space
++  // when it was opened, so selecting it again avoids duplicate tabs.
++  existingGitGraphTab(space) {
++    const tabs = new Set((space?.tabs ?? []).map((tab) => tab.id));
++    return panes().find((pane) => pane.mod === "git-graph" && tabs.has(pane.tab))?.tab ?? null;
++  }
++
++  // Git Graph's own palette uses the focused terminal's cwd, which can be a
++  // home shell even when the Space's agent is in a repository. Prefer the
++  // active tab, then the Space folder, then another pane, and only open a
++  // graph on a folder that is actually a Git work tree.
++  openGitGraph(space) {
++    if (!space) return;
++    const existing = this.existingGitGraphTab(space);
++    if (existing) {
++      run("tab.select", { id: existing });
++      return;
++    }
++    const tab = space.tabs?.find((t) => t.active)?.id;
++    const inSpace = new Set((space.tabs ?? []).map((t) => t.id));
++    const all = panes().filter((p) => inSpace.has(p.tab) && p.cwd);
++    const focused = all.find((p) => p.focused) ?? all.find((p) => p.tab === tab);
++    const candidates = [
++      focused?.cwd,
++      ...all.filter((p) => p.tab === tab).map((p) => p.cwd),
++      space.folder,
++      ...all.map((p) => p.cwd),
++    ].filter(Boolean);
++    const seen = new Set();
++    const probe = async (cwd) => {
++      if (seen.has(cwd)) return null;
++      seen.add(cwd);
++      try {
++        const r = await exec("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { cwd, timeout: 3000 });
++        return r.code === 0 ? r.stdout.trim() : null;
++      } catch {
++        return null;
++      }
++    };
++    (async () => {
++      for (const cwd of candidates) {
++        const root = await probe(cwd);
++        if (root) {
++          run("tab.new", { mod: "git-graph", props: { folder: root } });
++          return;
++        }
++      }
++      notify({
++        title: "Git Graph",
++        body: "This Space has no Git repository. Focus a project terminal or open one from a repository.",
++        level: "warning",
++      });
++    })().catch(() => {});
++  }
++
+   syncSidebar(sidebar) {
+     const previous = this.sidebarMode;
+     const mode = this.sidebarMode = sidebarMode();
+@@ -172,7 +254,9 @@
+       this.selectedIndex = active;
+       if (active >= 0) this.scroll.scroll_to_item(active);
+     }
+-    const enabled = shared("workspace.panels") ?? ["files", "changes"];
++    // The engineering panels are one native stack. Keep old saved choices
++    // valid while exposing all four blocks to the panel state machine.
++    const enabled = [...new Set([...(shared("workspace.panels") ?? ["files", "changes"]), "files", "changes", "pull-requests", "health"])];
+     const windows = w?.platform === "windows";
+     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
+     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
+@@ -183,8 +267,8 @@
+     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
+     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
+     // Keep room for the active tab before giving any of it to the panels.
+-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
+-    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
++    const panelWidths = 64 + 86 + 56 + 72 + 56;
++    const iconWidths = 5 * 32;
+     const panelLabels = tabRoom >= 110 + panelWidths;
+     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
+     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+@@ -200,7 +284,7 @@
+     const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
+     const sheetInk = sheetColor && inkOn(sheetColor);
+     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
+-    const foot = side => svg(`mods/sheet-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
++    const foot = side => svg(`mods/workbench-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
+     const item = (c, i) => {
+       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
+       const program = lead?.program;
+@@ -247,6 +331,13 @@
+         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+         .on_click((_e, cx) => this.choosePanel(space, on ? null : id, cx)).child(svg(icon).size(14)).when(panelLabels, el => el.child(label));
+     };
++    const graphOn = Boolean(allPanes.find(pane => pane.tab === selected && pane.mod === "git-graph"));
++    const graphButton = h_flex().id("panel-git-graph").h(28).px(9).gap(6).flex_none().items_center().rounded(7)
++      .accessibility_label("Git Graph").tooltip("Git Graph").text_size(12.5)
++      .when(graphOn, el => el.bg(t.selected)).text_color(graphOn ? t.foreground : t.muted)
++      .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
++      .on_click(() => this.openGitGraph(space)).child(svg("mods/git-graph/icons/graph.svg").size(14))
++      .when(panelLabels, el => el.child("Graph"));
+     const windowIcon = name => svg(`mods/tabs/win-${name}.svg`).size(windows && !compact ? 16 : 14);
+     const captionSize = compact ? 20 : windows ? 28 : 22;
+     return h_flex().id("sheet-tab-row").relative().size_full().min_w(0).pl(left).pr(right)
+@@ -274,6 +365,9 @@
+       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
+         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
+         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
++        .when(panelIcons && enabled.includes("pull-requests"), el => el.child(panelButton("pull-requests", "PR", "mods/workspace-chrome/git-branch.svg")))
++        .when(panelIcons && enabled.includes("health"), el => el.child(panelButton("health", "Health", "mods/workspace-chrome/circle-check.svg")))
++        .when(panelIcons, el => el.child(graphButton))
+         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
+           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
+           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' '--exclude=node_modules' <herdr-app-home>/mods/sheet-tabs/mod.json <repo>/mods/workbench-tabs/mod.json
+--- <herdr-app-home>/mods/sheet-tabs/mod.json	2026-12-04 08:16:41.700737494 +0800
++++ <repo>/mods/workbench-tabs/mod.json	2026-12-05 15:40:56.624449605 +0800
+@@ -1 +1,40 @@
+-{ "place": "none", "title": "Sheet tabs" }
++{
++  "place": "none",
++  "title": "Workbench tabs",
++  "cloned_from": {
++    "name": "sheet-tabs",
++    "version": "0.1.20"
++  },
++  "palette": [
++    {
++      "title": "Engineering: Files",
++      "command": "workbench-tabs.show-files",
++      "words": "files tree preview engineering panel"
++    },
++    {
++      "title": "Engineering: Changes",
++      "command": "workbench-tabs.show-changes",
++      "words": "changes diff staged engineering panel"
++    },
++    {
++      "title": "Branch PR",
++      "command": "workbench-tabs.show-pr",
++      "words": "pull request github checks reviews ci engineering panel"
++    },
++    {
++      "title": "Repository Health",
++      "command": "workbench-tabs.show-health",
++      "words": "repository health git status worktree branches stash unpushed engineering panel"
++    },
++    {
++      "title": "Engineering Panel: Hide",
++      "command": "workbench-tabs.hide-panel",
++      "words": "hide close engineering panel right"
++    },
++    {
++      "title": "Git Graph",
++      "command": "workbench-tabs.open-git-graph",
++      "words": "git history branches graph"
++    }
++  ]
++}
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' '--exclude=node_modules' <herdr-app-home>/mods/sheet-tabs/names.js <repo>/mods/workbench-tabs/names.js
+--- <herdr-app-home>/mods/sheet-tabs/names.js	1970-01-01 07:30:00.000000000 +0730
++++ <repo>/mods/workbench-tabs/names.js	2026-12-05 15:40:56.615126576 +0800
+@@ -0,0 +1,48 @@
++// Keep OMP tab names in sync with the session title OMP publishes.
++//
++// This is deliberately OMP-only. Every other tab keeps the name Herdr's native
++// tab bar gives it. A name the person typed is preserved until they clear it or
++// rename the tab back to the program's default.
++import { spaces, panes, run, shared, setShared } from "herdr";
++import { parseOmpTitle } from "./title.js";
++
++const ASSIGNED_NAMES = "tab-titles.set";
++
++function isOmp(program) {
++  return program?.key === "omp" || String(program?.name ?? "").toLowerCase() === "omp";
++}
++
++export function syncOmpNames() {
++  const allPanes = panes();
++  const assigned = { ...(shared(ASSIGNED_NAMES) ?? {}) };
++  const liveTabs = new Set();
++  let changed = false;
++
++  for (const space of spaces()) {
++    for (const tab of space.tabs ?? []) {
++      liveTabs.add(tab.id);
++      const inTab = allPanes.filter((pane) => pane.tab === tab.id);
++      const agentPane = inTab.find((pane) => pane.program?.agent);
++      if (!agentPane || !isOmp(agentPane.program)) continue;
++
++      const programName = agentPane.program.name;
++      const manual = tab.named && tab.name !== assigned[tab.id] && tab.name !== programName;
++      if (manual) continue;
++
++      const next = parseOmpTitle(agentPane.title);
++      if (!next || next === tab.name) continue;
++
++      run("tab.rename", { id: tab.id, name: next });
++      assigned[tab.id] = next;
++      changed = true;
++    }
++  }
++
++  for (const id of Object.keys(assigned)) {
++    if (liveTabs.has(id)) continue;
++    delete assigned[id];
++    changed = true;
++  }
++
++  if (changed) setShared(ASSIGNED_NAMES, assigned);
++}
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' '--exclude=node_modules' <herdr-app-home>/mods/sheet-tabs/SOURCE.md <repo>/mods/workbench-tabs/SOURCE.md
+--- <herdr-app-home>/mods/sheet-tabs/SOURCE.md	1970-01-01 07:30:00.000000000 +0730
++++ <repo>/mods/workbench-tabs/SOURCE.md	2026-12-05 15:40:56.624578875 +0800
+@@ -0,0 +1,19 @@
++# workbench-tabs provenance
++
++- Upstream: https://github.com/herdrdev/herdr-app
++- Upstream path: `mods/sheet-tabs (native)`
++- Commit/baseline: `Herdr App 0.1.20 shipped mod`
++- License: Apache-2.0
++- Copyright: Herdr Desktop contributors; OMP-specific modifications by herdr-workbench contributors
++
++## Local changes
++
++- Clone of the native `sheet-tabs` mod with Engineering toolbar and palette entries: Files, Changes, PR, Health, Graph, Hide panel, Graph tab reuse.
++- `names.js` uses a new `title.js` parser to rename OMP tabs from terminal titles while preserving manual tab names.
++- `sidebar.js`, `foot-left.svg`, `foot-right.svg`, and `preview.svg` are carried from the live baseline.
++
++## Redistribution
++
++Base mod is Apache-2.0. The OMP naming code is an independent implementation; see `third_party/alanszhang-herdr-omp-auto-tabs/README.md`.
++
++See `THIRD_PARTY_NOTICES.md` and `third_party/` for the full license texts. The local diff is recorded in `maintenance/patches/upstream/workbench-tabs.patch` when non-empty.
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' '--exclude=node_modules' <herdr-app-home>/mods/sheet-tabs/title.js <repo>/mods/workbench-tabs/title.js
+--- <herdr-app-home>/mods/sheet-tabs/title.js	1970-01-01 07:30:00.000000000 +0730
++++ <repo>/mods/workbench-tabs/title.js	2026-12-05 15:40:56.615590338 +0800
+@@ -0,0 +1,27 @@
++// Parse the session title OMP (oh-my-pi) writes into its terminal title.
++//
++// OMP prefixes the title with a status mark and may add a generated category
++// code. This module is pure so it can be tested without loading Herdr.
++
++const OMP_MARK = "π";
++const STATUS_MARK = /^[>!:\-|\\/\u2800-\u28FF\u{1F311}-\u{1F31A}]\s*/u;
++const PRIVATE_USE_GLYPH = /^[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]\s*/u;
++const CATEGORY_CODE = /^[A-Z0-9]{2,6}:\s+/;
++
++/**
++ * Return the human part of an OMP title, or null when the title is not OMP's.
++ * Only titles beginning with OMP's marker are considered.
++ * @param {string | null | undefined} raw
++ * @returns {string | null}
++ */
++export function parseOmpTitle(raw) {
++  let text = String(raw ?? "").trim();
++  if (!text.startsWith(OMP_MARK)) return null;
++
++  text = text.slice(OMP_MARK.length).trimStart();
++  text = text.replace(STATUS_MARK, "");
++  text = text.replace(PRIVATE_USE_GLYPH, "");
++  text = text.replace(CATEGORY_CODE, "");
++  text = text.trim();
++  return text || null;
++}

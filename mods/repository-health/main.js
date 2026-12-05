@@ -5,6 +5,7 @@ import { View, div } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, exec, layout, nextCommand, panes, spaces, theme } from "herdr";
 import { parseBranches, parseStashes, parseStatus, parseUnpushed, parseWorktrees } from "./parse.js";
+import { setLanguage, tr } from "./i18n.js";
 
 const REFRESH_MS = 60_000;
 const GIT_TIMEOUT = 8_000;
@@ -98,20 +99,20 @@ function agentLabelsFor(path, allWorktrees) {
 
 
 async function relationFor(branch, target, root) {
-  if (!target || branch === target) return { kind: "target", detail: "比较基准" };
+  if (!target || branch === target) return { kind: "target", detail: tr("comparison base", "比较基准") };
   const ancestor = await gitExit(["merge-base", "--is-ancestor", branch, target], root);
-  if (ancestor.code === 0) return { kind: "ancestor", detail: "Git 祖先已合并" };
-  if (ancestor.code !== 1) return { kind: "unknown", detail: "祖先关系查询失败" };
+  if (ancestor.code === 0) return { kind: "ancestor", detail: tr("merged in Git ancestry", "Git 祖先已合并") };
+  if (ancestor.code !== 1) return { kind: "unknown", detail: tr("ancestry query failed", "祖先关系查询失败") };
   const cherry = await gitExit(["cherry", target, branch], root);
-  if (cherry.code !== 0) return { kind: "unknown", detail: "补丁等价查询失败" };
+  if (cherry.code !== 0) return { kind: "unknown", detail: tr("patch-equivalence query failed", "补丁等价查询失败") };
   const lines = cherry.stdout.split("\n").filter(Boolean);
   const plus = lines.filter((line) => line.startsWith("+")).length;
   const minus = lines.filter((line) => line.startsWith("-")).length;
   if (lines.length > 0 && plus === 0 && minus > 0) {
-    return { kind: "patch-equivalent", detail: "补丁等价（可能 squash/rebase；不可据此安全删除）" };
+    return { kind: "patch-equivalent", detail: tr("patch-equivalent (possibly squash/rebase; not proof of safe deletion)", "补丁等价（可能 squash/rebase；不可据此安全删除）") };
   }
-  if (plus > 0) return { kind: "unmerged", detail: `未合并（${plus} 个补丁）` };
-  return { kind: "unknown", detail: "无法确认" };
+  if (plus > 0) return { kind: "unmerged", detail: tr(`${plus} patch(es) not merged`, `未合并（${plus} 个补丁）`) };
+  return { kind: "unknown", detail: tr("cannot determine", "无法确认") };
 }
 
 function remoteMatchesFor(name, branches) {
@@ -123,15 +124,17 @@ function remoteMatchesFor(name, branches) {
 }
 
 function upstreamLabel(row) {
-  if (row.upstream) return `${row.upstream}${row.upstreamGone || row.gone ? "（gone）" : ""}`;
+  if (row.upstream) return `${row.upstream}${row.upstreamGone || row.gone ? tr(" (gone)", "（gone）") : ""}`;
   const matches = row.remoteMatches ?? [];
-  return matches.length ? `无 upstream（远程同名 ${matches.join(", ")}）` : "无 upstream";
+  return matches.length
+    ? tr(`no upstream (remote names ${matches.join(", ")})`, `无 upstream（远程同名 ${matches.join(", ")}）`)
+    : tr("no upstream", "无 upstream");
 }
 
 function aheadBehindLabel(row) {
-  if (!row.upstream) return "未知（无 upstream）";
-  if (row.upstreamGone || row.gone) return "未知（upstream gone）";
-  return `${row.ahead === null ? "未知" : row.ahead}↑ ${row.behind === null ? "未知" : row.behind}↓`;
+  if (!row.upstream) return tr("unknown (no upstream)", "未知（无 upstream）");
+  if (row.upstreamGone || row.gone) return tr("unknown (upstream gone)", "未知（upstream gone）");
+  return `${row.ahead === null ? tr("unknown", "未知") : row.ahead}↑ ${row.behind === null ? tr("unknown", "未知") : row.behind}↓`;
 }
 
 function stateChange(before, after) {
@@ -209,25 +212,26 @@ function compareSnapshots(before, after) {
 }
 
 function formatTime(ms) {
-  if (!ms) return "未知";
+  if (!ms) return tr("unknown", "未知");
   try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
   catch { return String(ms); }
 }
 
 function age(ms) {
-  if (!ms) return "未知";
+  if (!ms) return tr("unknown", "未知");
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (s < 60) return `${s}s 前`;
-  if (s < 3600) return `${Math.floor(s / 60)}m 前`;
-  return `${Math.floor(s / 3600)}h 前`;
+  if (s < 60) return tr(`${s}s ago`, `${s}s 前`);
+  if (s < 3600) return tr(`${Math.floor(s / 60)}m ago`, `${Math.floor(s / 60)}m 前`);
+  return tr(`${Math.floor(s / 3600)}h ago`, `${Math.floor(s / 3600)}h 前`);
 }
 
 function shortHead(head) {
-  return head ? head.slice(0, 8) : "未知";
+  return head ? head.slice(0, 8) : tr("unknown", "未知");
 }
 
 export default class RepositoryHealth extends View {
-  init(_props, cx) {
+  init(props, cx) {
+    setLanguage(props?.language);
     this.closed = false;
     this.seq = 0;
     this.fetching = false;
@@ -294,7 +298,7 @@ export default class RepositoryHealth extends View {
       this.seq++;
       this.data = null;
       this.phase = "error";
-      this.error = "没有活动的 Space 或终端目录";
+      this.error = tr("No active Space or terminal folder", "没有活动的 Space 或终端目录");
       cx.notify();
       return;
     }
@@ -302,7 +306,7 @@ export default class RepositoryHealth extends View {
       this.seq++;
       this.data = null;
       this.phase = "error";
-      this.error = "此面板只检查本机仓库；远程 Space 请在该机器的 Herdr 中打开";
+      this.error = tr("This panel checks local repositories only. Open a remote Space on that machine.", "此面板只检查本机仓库；远程 Space 请在该机器的 Herdr 中打开");
       cx.notify();
       return;
     }
@@ -346,16 +350,16 @@ export default class RepositoryHealth extends View {
   }
 
   async load(folder, branchHint, cx) {
-    this.loadStep = "读取仓库根目录";
+    this.loadStep = tr("Reading repository root", "读取仓库根目录");
     cx.notify();
     const rootOut = await runGit(["rev-parse", "--show-toplevel"], folder);
-    if (rootOut.code !== 0) throw new Error((rootOut.stderr || "不是 Git 仓库").trim());
+    if (rootOut.code !== 0) throw new Error((rootOut.stderr || tr("Not a Git repository", "不是 Git 仓库")).trim());
     const root = rootOut.stdout.trim();
     const commonOut = await runGit(["rev-parse", "--path-format=absolute", "--git-common-dir"], root);
-    if (commonOut.code !== 0) throw new Error((commonOut.stderr || "无法读取 Git 公共目录").trim());
+    if (commonOut.code !== 0) throw new Error((commonOut.stderr || tr("Cannot read the Git common directory", "无法读取 Git 公共目录")).trim());
     const commonDir = commonOut.stdout.trim();
     const identity = normalizePath(commonDir);
-    this.loadStep = "读取 status / worktrees / branches / stashes";
+    this.loadStep = tr("Reading status / worktrees / branches / stashes", "读取 status / worktrees / branches / stashes");
     cx.notify();
 
     const [statusRaw, worktreeRaw, branchesRaw, stashRaw] = await Promise.all([
@@ -367,7 +371,7 @@ export default class RepositoryHealth extends View {
 
     const status = parseStatus(statusRaw);
     const worktrees = parseWorktrees(worktreeRaw);
-    this.loadStep = `逐个检查 ${worktrees.length} 个 worktree`;
+    this.loadStep = tr(`Checking ${worktrees.length} worktree(s)`, `逐个检查 ${worktrees.length} 个 worktree`);
     cx.notify();
     const branches = parseBranches(branchesRaw);
     const stashes = parseStashes(stashRaw);
@@ -387,7 +391,9 @@ export default class RepositoryHealth extends View {
     const worktreeRows = await mapLimit(worktrees, MAX_CONCURRENCY, async (w) => {
       const row = { ...w, counts: null, ahead: null, behind: null, unknown: null, agents: agentLabelsFor(w.path, allPaths) };
       if (w.prunable || w.bare || !w.path) {
-        row.unknown = w.prunable ? "路径已标记 prunable" : w.bare ? "bare 仓库，无工作区状态" : "路径未知";
+        row.unknown = w.prunable
+          ? tr("path marked prunable", "路径已标记 prunable")
+          : w.bare ? tr("bare repository, no working tree", "bare 仓库，无工作区状态") : tr("path unknown", "路径未知");
         return row;
       }
       try {
@@ -402,24 +408,24 @@ export default class RepositoryHealth extends View {
         row.branch = s.branch || row.branch;
         row.remoteMatches = s.upstream ? [] : remoteMatchesFor(row.branch, branches);
       } catch (error) {
-        row.unknown = `无法读取：${error?.message ? String(error.message) : "未知错误"}`;
+        row.unknown = tr(`Cannot read: ${error?.message ? String(error.message) : "unknown error"}`, `无法读取：${error?.message ? String(error.message) : "未知错误"}`);
       }
       return row;
     });
 
-    this.loadStep = `比较 ${localBranches.length} 个分支`;
+    this.loadStep = tr(`Comparing ${localBranches.length} branch(es)`, `比较 ${localBranches.length} 个分支`);
     cx.notify();
     const withRelations = await mapLimit(localBranches.slice(0, this.classifyLimit ?? MAX_CLASSIFY), MAX_CONCURRENCY, async (b) => {
       try { return { ...b, relation: await relationFor(b.name, target, root) }; }
-      catch (error) { return { ...b, relation: { kind: "unknown", detail: `查询失败：${error?.message ?? error}` } }; }
+      catch (error) { return { ...b, relation: { kind: "unknown", detail: tr(`Query failed: ${error?.message ?? error}`, `查询失败：${error?.message ?? error}`) } }; }
     });
     const relationByName = new Map(withRelations.map((b) => [b.name, b.relation]));
     const branchRowsWithRelations = branchRows.map((b) => ({
       ...b,
-      relation: b.local ? (relationByName.get(b.name) ?? { kind: "unknown", detail: "未分类（超过并发上限）" }) : null,
+      relation: b.local ? (relationByName.get(b.name) ?? { kind: "unknown", detail: tr("unclassified (concurrency limit reached)", "未分类（超过并发上限）") }) : null,
     }));
 
-    this.loadStep = "读取未推送提交";
+    this.loadStep = tr("Reading unpushed commits", "读取未推送提交");
     cx.notify();
     let unpushed = null;
     if (status.upstream && !status.upstreamGone) {
@@ -469,7 +475,7 @@ export default class RepositoryHealth extends View {
     this.snapshots[this.data.identity] = snap;
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(this.snapshots));
     this.comparison = null;
-    this.message = `已保存 ${formatTime(snap.at)} 的基线`;
+    this.message = tr(`Saved baseline at ${formatTime(snap.at)}`, `已保存 ${formatTime(snap.at)} 的基线`);
     cx.notify();
   }
 
@@ -491,10 +497,10 @@ export default class RepositoryHealth extends View {
   compareSnapshot(cx) {
     if (!this.data) return;
     const before = this.snapshots[this.data.identity];
-    if (!before) { this.message = "此仓库还没有快照"; cx.notify(); return; }
-    if (before.identity !== this.data.identity) { this.message = "快照绑定的仓库与当前仓库不一致"; this.comparison = null; cx.notify(); return; }
+    if (!before) { this.message = tr("This repository has no snapshot yet", "此仓库还没有快照"); cx.notify(); return; }
+    if (before.identity !== this.data.identity) { this.message = tr("The snapshot belongs to a different repository", "快照绑定的仓库与当前仓库不一致"); this.comparison = null; cx.notify(); return; }
     this.comparison = compareSnapshots(before, capture(this.data));
-    this.message = `比较 ${formatTime(before.at)} 的基线`;
+    this.message = tr(`Comparing baseline from ${formatTime(before.at)}`, `比较 ${formatTime(before.at)} 的基线`);
     cx.notify();
   }
 
@@ -503,19 +509,19 @@ export default class RepositoryHealth extends View {
     delete this.snapshots[this.data.identity];
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(this.snapshots));
     this.comparison = null;
-    this.message = "已清除此仓库的快照";
+    this.message = tr("Cleared this repository's snapshot", "已清除此仓库的快照");
     cx.notify();
   }
 
   showStashDiff(stash, cx) {
     if (this.stashDiff?.ref === stash.ref) { this.stashDiff = null; cx.notify(); return; }
-    this.stashDiff = { ref: stash.ref, text: "读取中…" };
+    this.stashDiff = { ref: stash.ref, text: tr("Reading…", "读取中…") };
     cx.notify();
     cx.spawn(async (cx) => {
       try {
         const r = await runGit(["stash", "show", "--no-ext-diff", "--unified=3", stash.ref], this.data?.root);
         if (this.closed) return;
-        if (r.code !== 0) this.stashDiff = { ref: stash.ref, text: (r.stderr || "无法读取 stash diff").trim() };
+        if (r.code !== 0) this.stashDiff = { ref: stash.ref, text: (r.stderr || tr("Cannot read the stash diff", "无法读取 stash diff")).trim() };
         else this.stashDiff = { ref: stash.ref, text: r.stdout.slice(0, 200_000) };
       } catch (error) {
         this.stashDiff = { ref: stash.ref, text: String(error?.message ?? error) };
@@ -545,21 +551,21 @@ export default class RepositoryHealth extends View {
   header(t, cx) {
     return h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
       .child(div().flex_1().min_w(0).truncate().child("Repository Health"))
-      .child(this.button("刷新", t, () => this.manualRefresh(cx), "repo-health-refresh"))
+      .child(this.button(tr("Refresh", "刷新"), t, () => this.manualRefresh(cx), "repo-health-refresh"))
       .child(div().w(7).h(7).flex_none().rounded(99).bg(this.phase === "ready" ? t.done : this.phase === "error" ? t.blocked : t.working));
   }
 
   body(t, cx) {
     if (this.phase === "error") {
       return v_flex().flex_1().p(14).gap(8)
-        .child(div().text_color(t.blocked).child("无法读取仓库状态"))
-        .child(div().text_color(t.muted).child(this.error ?? "未知错误"))
-        .child(this.button("重试", t, () => this.manualRefresh(cx), "repo-health-retry"));
+        .child(div().text_color(t.blocked).child(tr("Cannot read repository state", "无法读取仓库状态")))
+        .child(div().text_color(t.muted).child(this.error ?? tr("Unknown error", "未知错误")))
+        .child(this.button(tr("Retry", "重试"), t, () => this.manualRefresh(cx), "repo-health-retry"));
     }
     if (!this.data) {
       return v_flex().flex_1().p(14).gap(6)
-        .child(div().text_color(t.muted).child("正在读取本地 Git 数据…"))
-        .child(div().text_color(t.dim).text_size(11).child(this.loadStep ?? "初始化"))
+        .child(div().text_color(t.muted).child(tr("Reading local Git data…", "正在读取本地 Git 数据…")))
+        .child(div().text_color(t.dim).text_size(11).child(this.loadStep ?? tr("Initializing", "初始化")))
         .child(div().text_color(t.dim).text_size(11).child(contextText()));
     }
     const d = this.data;
@@ -579,9 +585,9 @@ export default class RepositoryHealth extends View {
     return v_flex().gap(6).p(8).rounded(8).bg(t.surface).border_1().border_color(t.border)
       .child(h_flex().gap(6).items_center().child(this.badge(d.branch ?? "detached", t.accent)).child(div().text_color(t.dim).text_size(11).child(shortHead(d.head))).child(div().flex_1()).child(div().text_color(t.muted).text_size(11).child(ab)))
       .child(div().min_w(0).truncate().tooltip(d.root).text_color(t.muted).child(d.root))
-      .child(h_flex().gap(10).child(this.metric("暂存", c.staged, t.working)).child(this.metric("未暂存", c.unstaged, t.blocked)).child(this.metric("未跟踪", c.untracked, t.muted)).child(this.metric("冲突", c.conflict, c.conflict ? t.blocked : t.dim)))
+      .child(h_flex().gap(10).child(this.metric(tr("Staged", "暂存"), c.staged, t.working)).child(this.metric(tr("Unstaged", "未暂存"), c.unstaged, t.blocked)).child(this.metric(tr("Untracked", "未跟踪"), c.untracked, t.muted)).child(this.metric(tr("Conflicts", "冲突"), c.conflict, c.conflict ? t.blocked : t.dim)))
       .child(h_flex().gap(10).child(div().text_color(t.dim).text_size(11).child(`Upstream ${up}`)).child(div().text_color(t.dim).text_size(11).child(`Stash ${d.stashes.length}`)).child(div().text_color(t.dim).text_size(11).child(`Worktrees ${d.worktrees.length}`)))
-      .child(div().text_color(t.dim).text_size(10.5).child(`本地 Git · 刷新 ${formatTime(d.fetchedAt)} · ${this.duration ?? "?"} ms · remote-tracking refs 可能过期`));
+      .child(div().text_color(t.dim).text_size(10.5).child(tr(`Local Git · refreshed ${formatTime(d.fetchedAt)} · ${this.duration ?? "?"} ms · remote-tracking refs may be stale`, `本地 Git · 刷新 ${formatTime(d.fetchedAt)} · ${this.duration ?? "?"} ms · remote-tracking refs 可能过期`)));
   }
 
   metric(label, value, color) {
@@ -598,22 +604,22 @@ export default class RepositoryHealth extends View {
       const flags = [w.locked ? "locked" : null, w.detached ? "detached" : null, w.prunable ? "prunable" : null, w.bare ? "bare" : null].filter(Boolean);
       const counts = w.counts;
       const state = w.unknown ? w.unknown : counts
-        ? `暂存 ${counts.staged} · 未暂存 ${counts.unstaged} · 未跟踪 ${counts.untracked}${counts.conflict ? ` · 冲突 ${counts.conflict}` : ""}`
-        : "未知";
-      const ab = w.unknown ? "未知" : aheadBehindLabel(w);
+        ? tr(`staged ${counts.staged} · unstaged ${counts.unstaged} · untracked ${counts.untracked}${counts.conflict ? ` · conflicts ${counts.conflict}` : ""}`, `暂存 ${counts.staged} · 未暂存 ${counts.unstaged} · 未跟踪 ${counts.untracked}${counts.conflict ? ` · 冲突 ${counts.conflict}` : ""}`)
+        : tr("unknown", "未知");
+      const ab = w.unknown ? tr("unknown", "未知") : aheadBehindLabel(w);
       list.child(v_flex().gap(2).p(7).rounded(6).bg(w.path === d.root ? t.raised : t.surface).border_1().border_color(t.border)
         .child(h_flex().gap(5).items_center().child(div().flex_1().min_w(0).truncate().child(w.branch ?? (w.detached ? "detached HEAD" : "unknown")))
-          .child(this.badge(w.path === d.root ? "当前" : "worktree", w.path === d.root ? t.done : t.muted)))
+          .child(this.badge(w.path === d.root ? tr("current", "当前") : "worktree", w.path === d.root ? t.done : t.muted)))
         .child(div().min_w(0).truncate().tooltip(w.path).text_color(t.muted).text_size(10.5).child(w.path))
         .when(flags.length > 0, (el) => el.child(div().text_color(t.blocked).text_size(10).child(flags.join(" · "))))
         .child(div().text_color(t.dim).text_size(10.5).child(state))
         .child(h_flex().gap(8).child(div().text_color(t.dim).text_size(10.5).child(shortHead(w.head))).child(div().text_color(t.dim).text_size(10.5).child(ab)))
-        .when(Boolean(w.lockedReason), (el) => el.child(div().text_color(t.dim).text_size(10.5).child(`锁定原因：${w.lockedReason}`)))
+        .when(Boolean(w.lockedReason), (el) => el.child(div().text_color(t.dim).text_size(10.5).child(tr(`Locked: ${w.lockedReason}`, `锁定原因：${w.lockedReason}`))))
         .when(Boolean(w.prunableReason), (el) => el.child(div().text_color(t.dim).text_size(10.5).child(`prunable：${w.prunableReason}`)))
-        .child(div().text_color(t.dim).text_size(10.5).child(w.agents.length ? `Agent: ${w.agents.join(" · ")}` : "Agent: 未知（无可靠 cwd 关联）")));
+        .child(div().text_color(t.dim).text_size(10.5).child(w.agents.length ? `Agent: ${w.agents.join(" · ")}` : tr("Agent: unknown (no reliable cwd link)", "Agent: 未知（无可靠 cwd 关联）"))));
     }
-    if (!d.worktrees.length) list.child(div().text_color(t.muted).child("没有 worktree 记录"));
-    return v_flex().gap(6).child(this.sectionTitle("Worktrees", d.worktrees.length, t)).child(div().text_color(t.dim).text_size(10.5).child("数据源 git worktree list --porcelain -z；不可访问的路径不会显示为 clean")).child(list);
+    if (!d.worktrees.length) list.child(div().text_color(t.muted).child(tr("No worktree records", "没有 worktree 记录")));
+    return v_flex().gap(6).child(this.sectionTitle("Worktrees", d.worktrees.length, t)).child(div().text_color(t.dim).text_size(10.5).child(tr("Source: git worktree list --porcelain -z; inaccessible paths are not shown as clean", "数据源 git worktree list --porcelain -z；不可访问的路径不会显示为 clean"))).child(list);
   }
 
   branchesSection(t, d, cx) {
@@ -626,7 +632,7 @@ export default class RepositoryHealth extends View {
     for (const b of locals.slice(0, branchLimit)) {
       const rel = b.relation;
       const color = rel?.kind === "target" ? t.accent : rel?.kind === "ancestor" ? t.done : rel?.kind === "unmerged" ? t.working : rel?.kind === "patch-equivalent" ? t.blocked : t.dim;
-      const short = rel?.kind === "target" ? "基准" : rel?.kind === "ancestor" ? "祖先" : rel?.kind === "unmerged" ? "未合并" : rel?.kind === "patch-equivalent" ? "补丁" : "未知";
+      const short = rel?.kind === "target" ? tr("base", "基准") : rel?.kind === "ancestor" ? tr("ancestor", "祖先") : rel?.kind === "unmerged" ? tr("unmerged", "未合并") : rel?.kind === "patch-equivalent" ? tr("patch", "补丁") : tr("unknown", "未知");
       const upstream = upstreamLabel(b);
       list.child(v_flex().id(`repo-health-branch-${b.name}`).gap(1).px(4).py(3).rounded(4).cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.setTarget(b.name, cx))
         .child(h_flex().gap(5).items_center()
@@ -639,26 +645,26 @@ export default class RepositoryHealth extends View {
           .child(div().text_size(10.5).text_color(t.dim).child(aheadBehindLabel(b)))));
     }
     if (locals.length > branchLimit) {
-      list.child(this.button(`显示更多本地分支（还有 ${locals.length - branchLimit}）`, t, () => this.showMoreBranches(cx), "repo-health-more-branches"));
+      list.child(this.button(tr(`Show more local branches (${locals.length - branchLimit} left)`, `显示更多本地分支（还有 ${locals.length - branchLimit}）`), t, () => this.showMoreBranches(cx), "repo-health-more-branches"));
     }
     if (locals.length > classifyLimit) {
       list.child(h_flex().gap(6).items_center()
-        .child(div().flex_1().text_color(t.dim).text_size(10.5).child(`合并状态仅计算前 ${classifyLimit} 个本地分支`))
-        .child(this.button("计算更多", t, () => this.showMoreRelations(cx), "repo-health-more-relations")));
+        .child(div().flex_1().text_color(t.dim).text_size(10.5).child(tr(`Merge state is computed for the first ${classifyLimit} local branches`, `合并状态仅计算前 ${classifyLimit} 个本地分支`)))
+        .child(this.button(tr("Compute more", "计算更多"), t, () => this.showMoreRelations(cx), "repo-health-more-relations")));
     }
     const remoteList = v_flex().gap(2);
     for (const b of remotes.slice(0, remoteLimit)) {
       remoteList.child(h_flex().h(20).gap(6).items_center().child(div().flex_1().min_w(0).truncate().text_color(t.muted).text_size(10.5).child(b.name)).child(div().text_color(t.dim).text_size(10).child(shortHead(b.head))));
     }
     if (remotes.length > remoteLimit) {
-      remoteList.child(this.button(`显示更多远程分支（还有 ${remotes.length - remoteLimit}）`, t, () => this.showMoreRemotes(cx), "repo-health-more-remotes"));
+      remoteList.child(this.button(tr(`Show more remote branches (${remotes.length - remoteLimit} left)`, `显示更多远程分支（还有 ${remotes.length - remoteLimit}）`), t, () => this.showMoreRemotes(cx), "repo-health-more-remotes"));
     }
     return v_flex().gap(6)
       .child(this.sectionTitle("Branches", locals.length, t))
-      .child(h_flex().gap(5).child(div().text_color(t.dim).text_size(10.5).child("比较基准")) .child(this.badge(d.target ?? "无本地分支", t.accent)).child(div().text_color(t.dim).text_size(10.5).child("点击本地分支切换")))
+      .child(h_flex().gap(5).child(div().text_color(t.dim).text_size(10.5).child(tr("Comparison base", "比较基准"))) .child(this.badge(d.target ?? tr("no local branch", "无本地分支"), t.accent)).child(div().text_color(t.dim).text_size(10.5).child(tr("Click a local branch to switch", "点击本地分支切换"))))
       .child(list)
-      .when(remotes.length > 0, (el) => el.child(div().text_color(t.dim).text_size(10.5).child("远程跟踪引用（本地缓存，可能过期）")).child(remoteList))
-      .child(div().text_color(t.dim).text_size(10).child("无 upstream ≠ 未推送；未推送只在可比较 upstream 时计算。Git 祖先已合并 ≠ PR 已合并；squash/rebase 仅显示补丁等价，不能据此判定可安全删除。PR 状态由 Branch PR 查看。"));
+      .when(remotes.length > 0, (el) => el.child(div().text_color(t.dim).text_size(10.5).child(tr("Remote-tracking refs (local cache; may be stale)", "远程跟踪引用（本地缓存，可能过期）"))).child(remoteList))
+      .child(div().text_color(t.dim).text_size(10).child(tr("No upstream ≠ unpushed; unpushed is computed only when an upstream is comparable. Merged in Git ancestry ≠ PR merged; squash/rebase shows patch equivalence only and is not proof of safe deletion. See Branch PR for PR state.", "无 upstream ≠ 未推送；未推送只在可比较 upstream 时计算。Git 祖先已合并 ≠ PR 已合并；squash/rebase 仅显示补丁等价，不能据此判定可安全删除。PR 状态由 Branch PR 查看。")));
   }
 
   stashesSection(t, d, cx) {
@@ -666,27 +672,27 @@ export default class RepositoryHealth extends View {
     for (const s of d.stashes) {
       const open = this.stashDiff?.ref === s.ref;
       list.child(v_flex().gap(4).p(6).rounded(6).bg(t.surface).border_1().border_color(t.border)
-        .child(h_flex().gap(6).items_center().child(div().text_color(t.foreground).text_size(11).child(s.ref)).child(div().flex_1().min_w(0).truncate().text_color(t.muted).text_size(10.5).child(s.summary)).child(this.button(open ? "收起" : "Diff", t, () => this.showStashDiff(s, cx), `repo-health-stash-${s.ref.replace(/[^a-zA-Z0-9]/g, "-")}`)))
-        .child(div().text_color(t.dim).text_size(10).child(`${s.relative ?? formatTime(s.created * 1000)}${s.branch ? ` · 原分支 ${s.branch}` : ""}`))
-        .when(open, (el) => el.child(div().when(true, (x) => x.p(6).rounded(4).bg(t.background).text_size(10).text_color(t.muted).child(this.stashDiff?.text ?? "读取中…")))));
+        .child(h_flex().gap(6).items_center().child(div().text_color(t.foreground).text_size(11).child(s.ref)).child(div().flex_1().min_w(0).truncate().text_color(t.muted).text_size(10.5).child(s.summary)).child(this.button(open ? tr("Collapse", "收起") : "Diff", t, () => this.showStashDiff(s, cx), `repo-health-stash-${s.ref.replace(/[^a-zA-Z0-9]/g, "-")}`)))
+        .child(div().text_color(t.dim).text_size(10).child(`${s.relative ?? formatTime(s.created * 1000)}${s.branch ? tr(` · original branch ${s.branch}`, ` · 原分支 ${s.branch}`) : ""}`))
+        .when(open, (el) => el.child(div().when(true, (x) => x.p(6).rounded(4).bg(t.background).text_size(10).text_color(t.muted).child(this.stashDiff?.text ?? tr("Reading…", "读取中…"))))));
     }
-    return v_flex().gap(6).child(this.sectionTitle("Stashes", d.stashes.length, t)).child(div().text_color(t.dim).text_size(10.5).child("仓库级数据，不按 Worktree 重复统计")).when(d.stashes.length === 0, (el) => el.child(div().text_color(t.muted).text_size(11).child("没有 stash"))).when(d.stashes.length > 0, (el) => el.child(list));
+    return v_flex().gap(6).child(this.sectionTitle("Stashes", d.stashes.length, t)).child(div().text_color(t.dim).text_size(10.5).child(tr("Repository-level data; not counted per worktree", "仓库级数据，不按 Worktree 重复统计"))).when(d.stashes.length === 0, (el) => el.child(div().text_color(t.muted).text_size(11).child(tr("No stashes", "没有 stash")))).when(d.stashes.length > 0, (el) => el.child(list));
   }
 
   snapshotSection(t, d, cx) {
     const snap = this.snapshots[d.identity];
     const rows = v_flex().gap(4);
-    if (snap) rows.child(div().text_color(t.muted).text_size(10.5).child(`基线 ${formatTime(snap.at)} · ${snap.root}`));
+    if (snap) rows.child(div().text_color(t.muted).text_size(10.5).child(tr(`Baseline ${formatTime(snap.at)} · ${snap.root}`, `基线 ${formatTime(snap.at)} · ${snap.root}`)));
     if (this.comparison) {
       const c = this.comparison;
       const line = (label, x) => `${label}: +${x.added.length} / -${x.removed.length} / ~${x.changed?.length ?? 0}`;
-      rows.child(div().text_color(t.dim).text_size(10.5).child(line("文件", c.files)));
+      rows.child(div().text_color(t.dim).text_size(10.5).child(line(tr("files", "文件"), c.files)));
       rows.child(div().text_color(t.dim).text_size(10.5).child(line("Worktrees", c.worktrees)));
       rows.child(div().text_color(t.dim).text_size(10.5).child(line("Branches", c.branches)));
       rows.child(div().text_color(t.dim).text_size(10.5).child(line("Stashes", { added: c.stashes.added, removed: c.stashes.removed, changed: [] })));
-      if (d.unpushed && snap.unpushed) rows.child(div().text_color(t.dim).text_size(10.5).child(line("未推送提交", { ...c.unpushed, changed: [] })));
+      if (d.unpushed && snap.unpushed) rows.child(div().text_color(t.dim).text_size(10.5).child(line(tr("unpushed commits", "未推送提交"), { ...c.unpushed, changed: [] })));
       const details = [];
-      for (const [label, x] of [["文件", c.files], ["Worktree", c.worktrees], ["分支", c.branches]]) {
+      for (const [label, x] of [[tr("files", "文件"), c.files], ["Worktree", c.worktrees], [tr("branches", "分支"), c.branches]]) {
         for (const item of x.added.slice(0, 5)) details.push(`+ ${label} ${item}`);
         for (const item of x.removed.slice(0, 5)) details.push(`- ${label} ${item}`);
         for (const item of (x.changed ?? []).slice(0, 5)) details.push(`~ ${label} ${item}`);
@@ -694,10 +700,10 @@ export default class RepositoryHealth extends View {
       if (details.length) rows.child(div().text_color(t.muted).text_size(10).child(details.join("\n")));
     }
     return v_flex().gap(6).p(8).rounded(8).bg(t.surface).border_1().border_color(t.border)
-      .child(this.sectionTitle("清理验收快照", undefined, t))
-      .child(div().text_color(t.dim).text_size(10.5).child("只记录证据，不执行清理；快照绑定 Git 公共目录。"))
+      .child(this.sectionTitle(tr("Cleanup acceptance snapshot", "清理验收快照"), undefined, t))
+      .child(div().text_color(t.dim).text_size(10.5).child(tr("Records evidence only; performs no cleanup. Snapshots are bound to the Git common directory.", "只记录证据，不执行清理；快照绑定 Git 公共目录。")))
       .when(Boolean(this.message), (el) => el.child(div().text_color(t.muted).text_size(10.5).child(this.message)))
-      .child(h_flex().gap(6).child(this.button("保存快照", t, () => this.saveSnapshot(cx), "repo-health-save")).child(this.button("比较", t, () => this.compareSnapshot(cx), "repo-health-compare")).child(this.button("清除", t, () => this.clearSnapshot(cx), "repo-health-clear")))
+      .child(h_flex().gap(6).child(this.button(tr("Save snapshot", "保存快照"), t, () => this.saveSnapshot(cx), "repo-health-save")).child(this.button(tr("Compare", "比较"), t, () => this.compareSnapshot(cx), "repo-health-compare")).child(this.button(tr("Clear", "清除"), t, () => this.clearSnapshot(cx), "repo-health-clear")))
       .child(rows);
   }
 
@@ -712,6 +718,6 @@ export default class RepositoryHealth extends View {
 
 function contextText() {
   const c = activeContext();
-  if (!c) return "没有活动 Space";
+  if (!c) return tr("No active Space", "没有活动 Space");
   return `${c.space.name} · ${c.folder}`;
 }

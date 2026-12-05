@@ -6,8 +6,8 @@ repository are licensed under the Apache License 2.0. See the root `LICENSE`.
 Original work includes:
 
 - `mods/repository-health/`
-- `mods/sheet-tabs-omp/title.js`
-- the OMP-specific parts of `mods/sheet-tabs-omp/names.js`, `main.js`,
+- `mods/workbench-tabs/title.js`
+- the OMP-specific parts of `mods/workbench-tabs/names.js`, `main.js`,
   `mod.json`, and `sidebar.js`
 - `layouts/workbench.json` (layout arrangement derived from the live baseline;
   the layout format and the native sheet-tabs baseline are Herdr's)

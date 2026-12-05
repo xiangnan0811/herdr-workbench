@@ -9,7 +9,7 @@ This repository has no license file. The live Herdr installation contained a
 `names.js` file explicitly described as adapted from this project. That code is
 not copied into `herdr-workbench`.
 
-Instead, `mods/sheet-tabs-omp/title.js` and `mods/sheet-tabs-omp/names.js` were
+Instead, `mods/workbench-tabs/title.js` and `mods/workbench-tabs/names.js` were
 written independently from the observed terminal-title format. The upstream
 project is cited only as a behavioral reference, so no redistribution
 permission is required for this repository.

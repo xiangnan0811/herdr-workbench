@@ -74,11 +74,11 @@
     "shift-insert": "terminal.paste"
   },
   "layout:main-mods": {
-    "ctrl-alt-1": "sheet-tabs-omp.show-files",
-    "ctrl-alt-2": "sheet-tabs-omp.show-changes",
-    "ctrl-alt-3": "sheet-tabs-omp.show-pr",
-    "ctrl-alt-4": "sheet-tabs-omp.show-health",
-    "ctrl-alt-5": "sheet-tabs-omp.open-git-graph",
-    "ctrl-alt-0": "sheet-tabs-omp.hide-panel"
+    "ctrl-alt-1": "workbench-tabs.show-files",
+    "ctrl-alt-2": "workbench-tabs.show-changes",
+    "ctrl-alt-3": "workbench-tabs.show-pr",
+    "ctrl-alt-4": "workbench-tabs.show-health",
+    "ctrl-alt-5": "workbench-tabs.open-git-graph",
+    "ctrl-alt-0": "workbench-tabs.hide-panel"
   }
 }

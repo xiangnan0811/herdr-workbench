@@ -38,7 +38,7 @@
       "license": "Apache-2.0",
       "baseline": "mods/sheet-tabs",
       "mods": [
-        "sheet-tabs-omp"
+        "workbench-tabs"
       ]
     }
   },

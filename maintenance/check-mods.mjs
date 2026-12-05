@@ -113,6 +113,7 @@ for (const file of [
   "THIRD_PARTY_NOTICES.md",
   "third_party/munza-herdr-mods/LICENSE",
   "third_party/munza-herdr-mods/NOTICE",
+  "third_party/munza-herdr-mods/LICENSE-lucide.txt",
   "third_party/JinJieBeWater-herdr-t3-inbox/LICENSE",
   "third_party/rabeeh-ta-herdr-git-graph/LICENSE",
   "third_party/rabeeh-ta-herdr-git-graph/LICENSE-lucide.txt",

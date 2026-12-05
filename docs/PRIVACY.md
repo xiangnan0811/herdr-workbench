@@ -24,11 +24,15 @@ configuration, documentation, tests, patches, screenshots, and Git history.
   and a temporary Herdr home. It does not show a real user name or real project.
 - Upstream source may contain example paths or test fixtures. Those are part of
   the third-party code and were not rewritten; review the diff if concerned.
+- Documentation uses placeholder paths such as `~/.config/herdr-app` and
+  `<owner>`; these are not real local identifiers.
 
 ## Automated guard
 
 ```sh
 npm run privacy
+npm run privacy:history
+# or
 node tools/privacy-scan.mjs --history
 ```
 
@@ -58,16 +62,20 @@ Before publishing or replacing `preview.png`:
    internal URL, or private repository path.
 4. Prefer a dedicated demo repository and a temporary Herdr home.
 
+The v0.2 candidate preview was reviewed at 1920x1230: it shows a synthetic
+`herdr-workbench (demo)` repository, synthetic tab names, an English UI, and no
+real project, user, or host data. Re-review it if replaced.
+
 ## Git history
 
 If a secret was ever committed, removing it from the working tree is not enough.
 Rewrite history before publishing, rotate the credential, and re-run the history
-scan. For the initial v0.1.0 baseline, the privacy scan is run before the first
-commit and again with `--history` after it.
+scan. The v0.1.0 baseline and its history must be scanned before the first public
+push; the v0.2 candidate is scanned again after its commit.
 
 ## Runtime data
 
 The mods may store UI preferences and snapshots in Herdr's own localStorage
 under keys such as `repository-health.snapshots`. That runtime data stays on the
 user's machine and is not part of this repository. Do not commit a user's Herdr
-data directory.
+data directory, screenshots of real sessions, or agent transcripts.

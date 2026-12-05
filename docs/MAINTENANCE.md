@@ -20,11 +20,15 @@ npm test
 npm run check
 node maintenance/check-mods.mjs --rehearse   # requires herdr-app
 npm run privacy
+npm run privacy:history
 ```
 
 `--updates` performs a network `git ls-remote` check for the repositories in
 `maintenance/upstream-lock.json`. It reports only whether HEAD differs from the
 pin; it does not prove compatibility.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same tests, check, and
+privacy scans on Node 20. It has not run yet because the project has no remote.
 
 ## Changing a mod intentionally
 
@@ -62,24 +66,36 @@ Review the diff, not just the exit code. If the upstream changed the same lines,
 refresh the patch; do not force it. Then:
 
 1. Update `maintenance/upstream-lock.json` and the mod's `SOURCE.md`.
-2. Regenerate `maintenance/patches/upstream/<mod>.patch`.
+2. Regenerate `maintenance/patches/upstream/<mod>.patch` against the new pin.
 3. Run `npm run integrity`, the checks, the rehearsal, and a temporary install.
 4. Update `maintenance/mods-manifest.json` if the license, copyright, or local
    change summary changed.
 
-For `sheet-tabs-omp`, the baseline is the native `mods/sheet-tabs` shipped with
+For `workbench-tabs`, the baseline is the native `mods/sheet-tabs` shipped with
 Herdr 0.1.20, not a Git commit. Extract a fresh native baseline before updating
-`maintenance/sheet-tabs-omp/` and its patch.
+`maintenance/workbench-tabs/` and its patch. The mod is renamed and includes an
+independent OMP title parser plus the Engineering toolbar; keep OMP behavior
+optional and do not import code from the unlicensed `herdr-omp-auto-tabs`
+project.
+
+### Patch verification
+
+Patches are evidence and review aids, not install-time inputs. Before a release,
+apply each patch to a clean copy of its pinned upstream tree and compare the
+result with `mods/<name>`. A failed patch means a semantic conflict: stop and
+resolve it; do not stack another patch or create a private fork.
 
 ## Patch policy
 
 - Patches live in `maintenance/patches/upstream/` and are generated from the
   pinned upstream tree to the workbench tree.
-- They are evidence and a review aid; they are not applied at install time.
-- The installer copies the already-built workbench files. It does not need Git
-  or network access.
-- If a patch fails, stop. Resolve the semantic conflict; do not add a second
-  patch layer or a private fork.
+- `maintenance/patches/toolbar-shortcuts.patch` documents the live
+  `workbench-tabs` toolbar shortcut change; it is not applied to a third-party
+  tree.
+- `maintenance/patches/better-changes-follow.patch` documents the live follow
+  behavior for Better Changes.
+- The installer copies the already-built workbench files. It needs no Git or
+  network access, and it never applies these patches.
 
 ## Licenses and notices
 
@@ -87,6 +103,9 @@ Herdr 0.1.20, not a Git commit. Extract a fresh native baseline before updating
   changes, and redistribution notes.
 - `THIRD_PARTY_NOTICES.md` must match `maintenance/mods-manifest.json`.
 - Keep the license texts under `third_party/`.
+- `better-config` includes restored upstream Lucide icons; keep
+  `third_party/munza-herdr-mods/LICENSE-lucide.txt` and the manifest
+  `iconNotice` entry.
 - Do not change a third-party license header or remove a copyright notice.
 - Never add code from a project without a license. The OMP auto-tabs project is
   a behavioral reference only.
@@ -95,17 +114,18 @@ Herdr 0.1.20, not a Git commit. Extract a fresh native baseline before updating
 
 `mods/repository-health` is original and self-contained. If it moves to its own
 Gallery Mod repository, move the directory and update the manifest/layout in the
-same change. Do not keep two copies of `main.js`/`parse.js`. See
+same change. Do not keep two copies of `main.js`/`parse.js`/`i18n.js`. See
 `docs/REPOSITORY-HEALTH.md`.
 
 ## Release checklist
 
 - [ ] Version bumped in `package.json` and `maintenance/mods-manifest.json`.
-- [ ] `CHANGELOG.md` updated.
+- [ ] `CHANGELOG.md` updated and `RELEASE_NOTES.md` reviewed.
 - [ ] `THIRD_PARTY_NOTICES.md` matches the manifest.
-- [ ] `npm test`, `npm run check`, rehearsal, and privacy scan pass.
+- [ ] `npm test`, `npm run check`, rehearsal, and privacy scans pass.
 - [ ] Patches apply to the pinned trees.
 - [ ] `preview.png` reviewed for private data.
 - [ ] Temporary-home install and uninstall verified.
+- [ ] Native Gallery collision flow tested.
 - [ ] Compatibility docs list only tested platforms as tested.
-- [ ] Remote/push/topic only after explicit approval.
+- [ ] Remote/push/topic/Release only after explicit approval.

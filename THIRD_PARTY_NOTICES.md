@@ -23,7 +23,8 @@ Every component below was checked against its upstream repository on
 | t3-inbox | https://github.com/JinJieBeWater/herdr-t3-inbox | `cdda2d5147980ca957093976c01f0edbd2191619` | Apache-2.0 | No copyright line in upstream LICENSE |
 | git-graph | https://github.com/rabeeh-ta/herdr-git-graph | `285dc20788e5e0a0d4383d758bfff80e9286f738` | MIT | Copyright 2026 Rabeeh T A |
 | Lucide icons (inside git-graph) | https://lucide.dev | bundled | ISC | Copyright Cole Bemis 2013-2022; Lucide Contributors 2022 |
-| sheet-tabs-omp base | https://github.com/herdrdev/herdr-app | Herdr App 0.1.20, `mods/sheet-tabs` | Apache-2.0 | Herdr Desktop contributors |
+| Lucide icons (inside better-config) | https://lucide.dev | restored from the pinned munza commit | ISC | Copyright Cole Bemis 2013-2022; Lucide Contributors 2022 |
+| workbench-tabs base | https://github.com/herdrdev/herdr-app | Herdr App 0.1.20, `mods/sheet-tabs` | Apache-2.0 | Herdr Desktop contributors |
 | Herdr layout format / native mods | https://github.com/herdrdev/herdr-app | 0.1.20 | Apache-2.0 | Herdr Desktop contributors |
 | repository-health | original work in this repository | 0.1.0 | Apache-2.0 | Copyright 2026 herdr-workbench contributors |
 
@@ -33,6 +34,7 @@ The following license and notice files are included verbatim:
 
 - `third_party/munza-herdr-mods/LICENSE`
 - `third_party/munza-herdr-mods/NOTICE`
+- `third_party/munza-herdr-mods/LICENSE-lucide.txt` (better-config icons)
 - `third_party/JinJieBeWater-herdr-t3-inbox/LICENSE`
 - `third_party/herdr/LICENSE`
 
@@ -55,6 +57,13 @@ No `NOTICE` file was found in `herdrdev/herdr-app` or
 `herdrdev/herdr-layout-examples`; the `herdr-app` NOTICE URL returned 404 on
 2026-12-05.
 
+## Lucide icons in better-config
+
+The two restored SVGs (`icons/check.svg`, `icons/chevron-down.svg`) are
+Lucide-derived. Their ISC notice is at
+`third_party/munza-herdr-mods/LICENSE-lucide.txt` and is kept separately from
+the Apache-2.0 mod license.
+
 ## MIT component: git-graph
 
 `third_party/rabeeh-ta-herdr-git-graph/LICENSE` contains the MIT license,
@@ -68,7 +77,7 @@ Copyright 2026 Rabeeh T A. The bundled Lucide icon license is at
 reports no license. The live Herdr installation contained a `names.js` marked
 as adapted from it, but **no upstream code is copied into this repository**.
 
-`mods/sheet-tabs-omp/title.js` and the OMP parts of `names.js` were written
+`mods/workbench-tabs/title.js` and the OMP parts of `names.js` were written
 independently from the observed title format. The upstream project is cited only
 as a behavioral reference. See
 `third_party/alanszhang-herdr-omp-auto-tabs/README.md`.

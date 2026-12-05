@@ -1,165 +1,117 @@
-# RECIPE: herdr-workbench
+# Herdr Workbench
 
-A three-column Herdr workspace for parallel agent work: spaces and an agent inbox
-on the left, the active terminal and Engineering tab bar in the center, and a
-switchable review stack for files, diffs, pull requests, and repository health on
-the right.
+A three-column Herdr workspace for parallel agent work: spaces and an agent inbox on the left, the active terminal with an Engineering tab bar in the center, and a switchable review stack for files, changes, pull requests, and repository health on the right. The right stack is hidden until a tab-bar button or shortcut opens it.
 
-- **Layout id:** `workbench`
-- **Layout file:** `layouts/workbench.json`
-- **Preview:** `preview.png`
-- **Herdr baseline:** 0.1.20
-- **Workbench version:** 0.1.0
-- **License:** Apache-2.0 for original work; third-party notices in
-  `THIRD_PARTY_NOTICES.md`
+![Herdr Workbench](preview.png)
 
-> This recipe is prepared for a future Gallery submission. No Gallery topic or
-> remote has been created. Check the current Gallery submission rules before
-> publishing.
+## What you see
 
-## What the layout contains
+- **Left sidebar:** 320 px wide, resizable between 44 and 480 px. The top 46 px strip is the native `sheet-side` header. Below it, the upper half is a `better-sidebar` spaces list and the lower half is the `t3-inbox` agent list; the footer is the native `sheet-side` footer. Space names are disambiguated by folder or branch when two spaces share a name, and the home directory is shortened.
+- **Center:** a 46 px `workbench-tabs` bar above the active terminal. The bar shows terminal tabs, a close button per tab, a new-tab button, and the Engineering buttons **Files**, **Changes**, **PR**, **Health**, **Graph**, and **Hide**. The terminal uses the native `sheet-pane` header and the active tab follows the Space.
+- **Right stack:** 368 px wide (resizable 280–900 px), hidden by default. It contains `better-files`, `better-changes`, `branch-pr`, and `repository-health` in one stack. Selecting **Files**, **Changes**, **PR**, or **Health** reveals the stack and selects that panel; **Hide** hides it.
+- **Floating:** `better-alerts` sits at the bottom-right edge and shows bounded desktop notifications without taking a pane.
+- **Chrome:** no title bar, 4 px pane gaps, 11 px rounded sheet/panel corners, 8 px side margins, and a 6×18 px terminal padding. The look is the light default Herdr theme, not a custom theme.
 
-| Region | Content |
-| --- | --- |
-| Left sidebar (320 px) | `better-sidebar` spaces on top, `t3-inbox` agents below |
-| Center | `sheet-tabs-omp` Engineering tab bar and the active terminal |
-| Right stack (368 px, hidden by default) | `better-files`, `better-changes`, `branch-pr`, `repository-health` |
-| Floating | `better-alerts` notification popup |
-| Palette | Files, Changes, PR, Health, Git Graph, Hide panel, Search, Config |
+## How it behaves
 
-The native `sheet-side` and `sheet-pane` mods are required; they ship with Herdr.
-The layout adds no status bar and no replacement window chrome.
+- **Agent status:** the `t3-inbox` list groups agents by their reported state. Working agents use Herdr's working color and activity text; blocked or waiting agents use the blocked color; completed agents use the done color; idle agents use the muted color. The list updates from live pane/agent data, not from a separate database. A space with agents shows the same labels in the sidebar. If no agent reports a status, the inbox shows its empty message.
+- **Spaces and tabs:** clicking a space selects it; clicking a tab selects that terminal. A tab's label follows the terminal program or a manual name. With OMP installed, a tab whose program is OMP may take the session title from the OMP title marker; a name the user typed is preserved. Without OMP, labels stay as Herdr names them.
+- **Engineering panel:** Files, Changes, PR, and Health each write the panel choice for the current space to Herdr's local storage, so returning to that space restores the last panel. On a space switch the tab bar restores a valid saved panel, otherwise it leaves the stack hidden. The buttons work with the mouse and the six layout shortcuts.
+- **Git graph:** **Graph** focuses an existing `git-graph` tab for the space, or opens a new one on the first pane/space folder that is a Git work tree. If no folder is a repository, it shows an English notification and changes nothing.
+- **Changes:** worktree selector, per-space pin/follow behavior, History and ahead-count labels, split diff, and stage/commit controls. It reads and writes the selected repository as a normal Git client would.
+- **PR and CI:** branch and pull-request context, checks, conversations, files, and worktrees. Data comes from the optional helper, which calls `gh`; without `gh` or the helper the panel shows an availability error and the other panels continue.
+- **Health:** read-only local Git inspection of status, worktrees, branches, stashes, ahead/behind and unpushed commits. It can save a baseline snapshot and compare a later read, but it never fetches, commits, resets, cleans, prunes, deletes, or opens worktrees. Snapshots are stored in local storage keyed by the repository's Git common directory. The default UI is English; a pane prop `{"language":"zh-CN"}` selects the built-in Simplified Chinese copy.
+- **Alerts:** desktop notifications are deduplicated, queued, and bounded (120 s timeout, at most four visible). They do not block the terminal.
+- **Resizing and layout options:** the sidebar is fixed-width in this layout but the panel stack is resizable; pane gaps can be changed to off/4/8/12 through the layout's options. Nothing in the layout opens a network connection by itself.
 
-## Included mods
+## Built from
 
-| Folder | Upstream | License |
+The layout is a clone of Herdr App 0.1.20's `main` layout with `workbench` as the id. Its node tree is:
+
+```text
+root (row, pane gaps 4, preview mods/workbench-tabs/preview.svg)
+├── sidebar (column, 320 px)
+│   ├── sidebar-top (sheet-side, part=top, 46 px)
+│   ├── sidebar-lists (column)
+│   │   ├── spaces (better-sidebar, view=spaces)
+│   │   └── agents (t3-inbox)
+│   └── sidebar-footer (sheet-side, part=foot, 32 px)
+└── work (column)
+    ├── tabs (workbench-tabs, 46 px)
+    └── work-body (row)
+        ├── sheet-left-margin (8 px, hidden)
+        ├── sheet (row)
+        │   ├── main (active tab's pane, sheet-pane header, 32 px)
+        │   └── panel (column, 368 px, hidden)
+        │       └── panel-body (stack, active=files)
+        │           ├── files (better-files)
+        │           ├── changes (better-changes)
+        │           ├── pull-requests (branch-pr)
+        │           └── health (repository-health)
+        └── sheet-right-margin (8 px)
+floating: better-alerts (bottom, align=end)
+titlebar: none
+```
+
+Mods and their roles:
+
+| Mod | Role | Source |
 | --- | --- | --- |
-| `better-alerts` | `munza/herdr-mods` @ `35425e69` | Apache-2.0 |
-| `better-search` | `munza/herdr-mods` @ `35425e69` | Apache-2.0 |
-| `better-config` | `munza/herdr-mods` @ `35425e69` | Apache-2.0 |
-| `better-sidebar` | `munza/herdr-mods` @ `35425e69` | Apache-2.0 |
-| `better-changes` | `munza/herdr-mods` @ `35425e69` | Apache-2.0 |
-| `better-files` | `munza/herdr-mods` @ `35425e69` | Apache-2.0 |
-| `branch-pr` | `munza/herdr-mods` @ `35425e69` | Apache-2.0 |
-| `t3-inbox` | `JinJieBeWater/herdr-t3-inbox` @ `cdda2d51` | Apache-2.0 |
-| `git-graph` | `rabeeh-ta/herdr-git-graph` @ `285dc207` | MIT (Lucide icons: ISC) |
-| `sheet-tabs-omp` | Herdr 0.1.20 `mods/sheet-tabs` | Apache-2.0 |
-| `repository-health` | original work | Apache-2.0 |
+| `workbench-tabs` | Engineering tab bar, panel buttons, palette, optional OMP title sync | clone of Herdr's native `sheet-tabs` |
+| `better-sidebar` | Spaces list with disambiguation and home-path shortening | `munza/herdr-mods` |
+| `t3-inbox` | Agent inbox, filters, pins, snooze | `JinJieBeWater/herdr-t3-inbox` |
+| `better-files` | File tree and viewer | `munza/herdr-mods` |
+| `better-changes` | Diff review, worktrees, history, commit controls | `munza/herdr-mods` |
+| `branch-pr` | PRs, CI checks, conversations, files, worktrees | `munza/herdr-mods` |
+| `repository-health` | Read-only Git health and cleanup snapshot | original work in this repository |
+| `git-graph` | Commit graph and repository picker | `rabeeh-ta/herdr-git-graph` |
+| `better-search` | Search palette entry | `munza/herdr-mods` |
+| `better-config` | Herdr settings editor palette entry | `munza/herdr-mods` |
+| `better-alerts` | Bounded desktop notification popup | `munza/herdr-mods` |
 
-Exact commits, local changes, and per-mod integrity are in
-`maintenance/mods-manifest.json`. Per-mod provenance is in each `SOURCE.md`.
+The native `sheet-side` and `sheet-pane` mods ship with Herdr and are not copied. Exact commits, local changes, licenses, and hashes are in `maintenance/mods-manifest.json` and each mod's `SOURCE.md`; third-party notices are in `THIRD_PARTY_NOTICES.md`.
 
-## Shortcuts
+Keys are in the root `keys.json`, not inside a mod:
 
-`keys.snippet.json` is layout-scoped and safe to merge:
-
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+Alt+1` | Show Files |
-| `Ctrl+Alt+2` | Show Changes |
-| `Ctrl+Alt+3` | Show PR |
-| `Ctrl+Alt+4` | Show Health |
-| `Ctrl+Alt+5` | Open Git Graph |
-| `Ctrl+Alt+0` | Hide the right panel |
-
-The optional global Search/Config bindings are recorded in
-`config/keys.reference.json`; they are not installed by default.
-
-## Install without touching an existing setup
-
-From a checkout:
-
-```sh
-npm test
-npm run check
-node maintenance/check-mods.mjs --rehearse
-node tools/install.mjs --dry-run
-node tools/install.mjs --layout-name workbench
+```json
+{
+  "layout:workbench": {
+    "ctrl-alt-1": "workbench-tabs.show-files",
+    "ctrl-alt-2": "workbench-tabs.show-changes",
+    "ctrl-alt-3": "workbench-tabs.show-pr",
+    "ctrl-alt-4": "workbench-tabs.show-health",
+    "ctrl-alt-5": "workbench-tabs.open-git-graph",
+    "ctrl-alt-0": "workbench-tabs.hide-panel"
+  }
+}
 ```
 
-The installer copies mods and the layout, adds only the `layout:workbench` key
-section when it is absent, and never overwrites an existing layout, mod, or key.
-If a mod folder already exists, it aborts by default. To keep both versions:
+Merge those bindings into `~/.config/herdr-app/keys.json` under `layout:workbench`; do not replace the user's `global`, `terminal`, or other layout sections. Ask before replacing a binding that already exists. The optional global Search and Config bindings are only in `config/keys.reference.json` and are not part of the layout install.
 
-```sh
-node tools/install.mjs --layout-name workbench --on-conflict rename
-```
+Programs used at runtime: `git` for Changes, Health, Graph, and sidebar branch labels; optional `gh` through the Branch PR helper; `notify-send` on Linux (or `osascript`/`open` on macOS) for alerts; optional OMP only for title parsing. The helper is built from the vendored Apache-2.0 Go source when Go is available. No font binary is bundled.
 
-The renamed copies are namespaced and the layout and mod references are rewritten
-automatically. The original mod is left unchanged.
+**Native Gallery install:** an agent can rebuild this from an empty folder by reading this recipe and copying the files: `layouts/workbench.json` to `layouts/`, every folder under `mods/` to `mods/`, and merging `keys.json`. It must rename a colliding layout file or mod folder and update the layout's `mod` values, the mod's own asset/command paths, and key command prefixes. The project installer is an optional convenience, not a requirement.
 
-For a temporary preview:
+## Watch out
 
-```sh
-tmp=$(mktemp -d)
-HERDR_APP_HOME="$tmp" herdr-app --version
-node tools/install.mjs --app-home "$tmp" --create-home --layout-name workbench-test
-HERDR_APP_HOME="$tmp" herdr-app check
-```
+- **Do not overwrite an existing setup.** Herdr keeps user layouts, mods, and keys in one config directory. Rename on collision; never merge a whole `keys.json`. A layout named `workbench` and a mod named `workbench-tabs` are the expected names, but they may already exist.
+- **The right stack starts hidden.** Press a panel button or `Ctrl+Alt+1`–`4`; `Ctrl+Alt+0` hides it. If a shortcut does nothing, check that the `layout:workbench` section was merged and that Herdr was restarted.
+- **OMP is optional.** Without OMP, the tab bar and all panels work; only OMP-specific renaming is inactive. The parser recognizes only titles beginning with `π`; a future OMP title change needs a parser update.
+- **`gh` and Go are optional.** Without Go, the installer prints a warning and skips the Branch PR helper; it does not fail the layout. Without `gh`, Branch PR cannot show PR or CI data. The other panels do not depend on either.
+- **The recommended font is not installed.** `Maple Mono NF CN` is a visual recommendation only. Herdr falls back to the configured/system monospace font; this layout does not copy, install, or change a global font. Fonts with CJK coverage may be needed for Chinese agent titles.
+- **Health is read-only by design.** It runs local `git` reads and stores snapshots in Herdr's local storage. It never cleans a worktree; the "cleanup acceptance" comparison is evidence, not a deletion action. "Merged in Git ancestry" is not the same as a merged PR.
+- **Capability disclosure:** the mods can execute `git`, `gh`, notification commands, and local file reads/writes in the folders you open. They do not bundle a network service. Branch PR and `check-mods --updates` can access GitHub when invoked; the other panels are local. Review `docs/SECURITY.md` before installing on a shared machine.
+- **Platform scope:** only Linux x86_64 with Herdr App 0.1.20 is validated. macOS, Windows/WSL, and other Herdr versions are unverified; the layout uses native 0.1.20 node types and may need adaptation after an upgrade.
+- **Preview is a demo.** The screenshot uses a synthetic repository (`herdr-workbench (demo)`) and a temporary Herdr home; it contains no real project or agent data.
 
-Do not use the live config for a trial install. The installer prints the state
-file and backup locations.
+## Done when
 
-## Optional software
-
-- **OMP:** OMP tab titles are a convenience. Without OMP, normal tab names remain
-  and the OMP palette entries do nothing. The layout still opens.
-- **`gh`:** Branch PR needs an authenticated GitHub CLI for PR and check data.
-  Without it, Branch PR shows an unavailable state; all other panels work.
-- **Go:** Used only to build the optional Branch PR helper from
-  `third_party/munza-herdr-mods/branch-pr-helper/`. Use `--no-build` to skip.
-- **Maple Mono NF CN:** Reference font only. Herdr falls back to the system
-  monospace font.
-
-## Verify after install
-
-1. Run `herdr-app check` again; no mod may report an error.
-2. Open Herdr and choose the `workbench` layout.
-3. Confirm the left spaces list and agent inbox, the Engineering tab bar, and
-   the right panel buttons.
-4. Press each included shortcut and confirm the right panel switches.
-5. Open a Git repository in a terminal, open Changes and Health, and confirm both
-   read the repository without modifying it.
-6. Open Branch PR with and without `gh`; the no-`gh` state must not block other
-   panels.
-7. Restart Herdr and confirm the layout and key section persisted.
-
-## Upgrade and removal
-
-```sh
-node tools/update.mjs                 # dry-run; only matching installed files
-node tools/update.mjs --apply         # backup and verify
-node tools/uninstall.mjs --dry-run
-node tools/uninstall.mjs
-```
-
-`update` refuses to overwrite files edited after install unless `--force` is
-used. `uninstall` removes only recorded files, leaves unrelated user files and
-mods alone, restores the previous key section, and keeps a backup under
-`$XDG_STATE_HOME/herdr-workbench`.
-
-## Gallery checklist
-
-Before submitting:
-
-- [ ] `layouts/workbench.json` is valid against the Herdr version being targeted.
-- [ ] `preview.png` is a real screenshot, contains no private data, and matches
-      the Gallery's current size/format expectations.
-- [ ] `RECIPE.md` and both READMEs describe the same feature set.
-- [ ] Every included mod has a source, commit, license, and local-change note.
-- [ ] `THIRD_PARTY_NOTICES.md` and the license texts are present.
-- [ ] `npm test`, `npm run check`, rehearsal, and privacy scan pass in a clean
-      checkout.
-- [ ] A fresh install on a clean machine works without OMP, `gh`, Go, or the
-      recommended font; the degraded states are documented.
-- [ ] The repository has an explicit remote, tag, and maintainer contact.
-- [ ] The Gallery topic is added only after the current submission rules are
-      confirmed.
-
-## Known limitations
-
-- Tested on Linux x86_64 only, with Herdr 0.1.20.
-- `better-config` intentionally omits two upstream icon references that were
-  already absent in the live install.
-- The Branch PR helper is not a committed binary; it is built on demand.
-- `t3-inbox`'s upstream Apache-2.0 file has no named copyright owner.
+1. `npm test` passes and `npm run check` reports all 11 mods with matching integrity.
+2. In a clean checkout, `node maintenance/check-mods.mjs --rehearse` passes each mod against Herdr 0.1.20, or the same checks pass in a throwaway `HERDR_APP_HOME`.
+3. A fresh install into an empty config creates `layouts/workbench.json`, all 11 mod folders, and only the `layout:workbench` key section without touching another layout, mod, or key.
+4. An install next to an existing `workbench-tabs` folder with `--on-conflict rename` leaves the original untouched, installs a namespaced copy, and rewrites every layout, asset, and key command reference.
+5. Selecting the layout shows the spaces list, the agent inbox, the Engineering tab bar, the active terminal, and a hidden right stack; Files, Changes, PR, Health, Graph, and Hide all respond.
+6. Changes and Health read a Git repository and do not modify it. Health's snapshot/compare path works. Branch PR without `gh`/helper shows an unavailable state while the other panels stay usable.
+7. With no OMP, no `gh`, no Go, and no recommended font on `PATH`/system, the layout installs and opens, and the only degradation is the documented one.
+8. Uninstall removes only recorded workbench files and restores the previous key section; any pre-existing user files remain byte-for-byte unchanged.
+9. `npm run privacy` and `node tools/privacy-scan.mjs --history` report no findings, and `preview.png` has been reviewed by hand.

@@ -64,19 +64,19 @@ test("rewriteLayout renames mod ids and leaves native mods alone", () => {
 test("rewriteKeyCommands follows a renamed command owner", () => {
   const keys = {
     "layout:workbench": {
-      "ctrl-alt-1": "sheet-tabs-omp.show-files",
+      "ctrl-alt-1": "workbench-tabs.show-files",
       "ctrl-alt-2": "better-changes.refresh",
       "ctrl-alt-3": "native.command",
     },
   };
   const out = rewriteKeyCommands(keys, { "better-changes": "better-changes-workbench" });
-  assert.equal(out["layout:workbench"]["ctrl-alt-1"], "sheet-tabs-omp.show-files");
+  assert.equal(out["layout:workbench"]["ctrl-alt-1"], "workbench-tabs.show-files");
   assert.equal(out["layout:workbench"]["ctrl-alt-2"], "better-changes-workbench.refresh");
   assert.equal(out["layout:workbench"]["ctrl-alt-3"], "native.command");
 });
 
 test("mergeKeys creates a section from the workbench snippet", () => {
-  const snippet = { "layout:workbench": { "ctrl-alt-1": "sheet-tabs-omp.show-files" } };
+  const snippet = { "layout:workbench": { "ctrl-alt-1": "workbench-tabs.show-files" } };
   const { keys } = mergeKeys({ global: { "alt-1": "space.select:1" } }, "workbench-demo", snippet);
   assert.deepEqual(keys["layout:workbench-demo"], snippet["layout:workbench"]);
   assert.equal(keys.global["alt-1"], "space.select:1");

@@ -31,10 +31,10 @@ test("install and uninstall leave an existing mod, layout and keys alone", () =>
   const state = path.join(root, "state");
   try {
     fs.mkdirSync(path.join(app, "mods", "better-changes"), { recursive: true });
-    fs.mkdirSync(path.join(app, "mods", "sheet-tabs-omp"), { recursive: true });
+    fs.mkdirSync(path.join(app, "mods", "workbench-tabs"), { recursive: true });
     fs.mkdirSync(path.join(app, "layouts"), { recursive: true });
     fs.writeFileSync(path.join(app, "mods", "better-changes", "mod.json"), '{"version":"9.9.9","title":"Existing"}\n');
-    fs.writeFileSync(path.join(app, "mods", "sheet-tabs-omp", "mod.json"), '{"version":"9.9.9","title":"Existing tabs"}\n');
+    fs.writeFileSync(path.join(app, "mods", "workbench-tabs", "mod.json"), '{"version":"9.9.9","title":"Existing tabs"}\n');
     fs.writeFileSync(path.join(app, "keys.json"), '{"global":{"alt-1":"space.select:1"}}\n');
     const bin = fakeHerdr(root);
     const env = { PATH: `${bin}:${process.env.PATH}`, XDG_STATE_HOME: state };
@@ -50,11 +50,11 @@ test("install and uninstall leave an existing mod, layout and keys alone", () =>
     assert.equal(fs.existsSync(path.join(app, "mods", "better-changes-workbench", "main.js")), true);
     const keys = JSON.parse(fs.readFileSync(path.join(app, "keys.json"), "utf8"));
     assert.equal(keys.global["alt-1"], "space.select:1");
-    assert.equal(keys["layout:workbench-test"]["ctrl-alt-1"], "sheet-tabs-omp-workbench.show-files");
+    assert.equal(keys["layout:workbench-test"]["ctrl-alt-1"], "workbench-tabs-workbench.show-files");
     const layout = fs.readFileSync(path.join(app, "layouts", "workbench-test.json"), "utf8");
     assert.match(layout, /better-changes-workbench/);
     assert.doesNotMatch(layout, /"mod": "better-changes"/);
-    assert.match(layout, /sheet-tabs-omp-workbench/);
+    assert.match(layout, /workbench-tabs-workbench/);
 
     const dry = run("tools/uninstall.mjs", ["--app-home", app, "--dry-run"], env);
     assert.match(dry, /remove better-alerts/);
@@ -64,11 +64,33 @@ test("install and uninstall leave an existing mod, layout and keys alone", () =>
     assert.equal(fs.existsSync(path.join(app, "layouts", "workbench-test.json")), false);
     assert.equal(fs.existsSync(path.join(app, "mods", "better-alerts")), false);
     assert.equal(fs.existsSync(path.join(app, "mods", "better-changes", "mod.json")), true);
-    assert.equal(fs.existsSync(path.join(app, "mods", "sheet-tabs-omp", "mod.json")), true);
+    assert.equal(fs.existsSync(path.join(app, "mods", "workbench-tabs", "mod.json")), true);
     const after = JSON.parse(fs.readFileSync(path.join(app, "keys.json"), "utf8"));
     assert.equal(after.global["alt-1"], "space.select:1");
     assert.equal(after["layout:workbench-test"], undefined);
     assert.equal(fs.existsSync(path.join(state, "herdr-workbench")), true); // backup remains
+  } finally {
+    removeTree(root);
+  }
+});
+
+test("a missing Go toolchain warns and still installs the layout", () => {
+  const root = makeTemp("hwb-install-nogo-");
+  const app = path.join(root, "app");
+  const state = path.join(root, "state");
+  const bin = fakeHerdr(root);
+  try {
+    // Only the fake herdr-app is on PATH: no go, no gh, no OMP.
+    const result = run("tools/install.mjs", [
+      "--app-home", app,
+      "--create-home",
+      "--layout-name", "workbench-test",
+      "--no-check",
+    ], { PATH: bin, XDG_STATE_HOME: state });
+    assert.match(result, /WARN Branch PR helper was not built/);
+    assert.equal(fs.existsSync(path.join(app, "layouts", "workbench-test.json")), true);
+    assert.equal(fs.existsSync(path.join(app, "mods", "branch-pr", "main.js")), true);
+    assert.equal(fs.existsSync(path.join(app, "mods", "branch-pr", "bin", "herdr-pr")), false);
   } finally {
     removeTree(root);
   }

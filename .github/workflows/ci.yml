@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tests, integrity, licenses, privacy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run tests
+        run: npm test
+      - name: Check manifest, layout, keys, integrity, licenses
+        run: npm run check
+      - name: Scan working tree for private data
+        run: npm run privacy
+      - name: Scan Git history for private data
+        run: npm run privacy:history

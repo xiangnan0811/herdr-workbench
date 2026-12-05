@@ -1,6 +1,6 @@
 {
   "name": "herdr-workbench",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "A multi-agent engineering workbench layout for Herdr.",
@@ -13,6 +13,8 @@
     "check": "node maintenance/check-mods.mjs",
     "privacy": "node tools/privacy-scan.mjs",
     "install:dry": "node tools/install.mjs --dry-run",
-    "integrity": "node maintenance/refresh-integrity.mjs"
+    "integrity": "node maintenance/refresh-integrity.mjs",
+    "ci": "npm test && npm run check && npm run privacy && node tools/privacy-scan.mjs --history",
+    "privacy:history": "node tools/privacy-scan.mjs --history"
   }
 }

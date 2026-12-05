@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseOmpTitle } from "../mods/sheet-tabs-omp/title.js";
+import { parseOmpTitle } from "../mods/workbench-tabs/title.js";
 
 test("parses OMP idle, working, and needs-you titles", () => {
   assert.equal(parseOmpTitle("π > Build feature"), "Build feature");

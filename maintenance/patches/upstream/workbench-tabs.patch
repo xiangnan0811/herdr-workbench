@@ -1,5 +1,6 @@
---- a/mods/sheet-tabs-omp/main.js
-+++ b/mods/sheet-tabs-omp/main.js
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' a/mods/workbench-tabs/main.js b/mods/workbench-tabs/main.js
+--- a/mods/workbench-tabs/main.js	2026-12-05 15:52:52.885723050 +0800
++++ b/mods/workbench-tabs/main.js	2026-12-05 15:52:52.887740923 +0800
 @@ -1,7 +1,8 @@
  import { View, div, svg, image } from "gpui-kit";
  import { Button, h_flex, Scrollbar, ScrollHandle } from "gpui-base";
@@ -48,12 +49,10 @@
    }
  
    savePanel(space, value) {
-@@ -82,6 +109,61 @@
-   choosePanel(space, value, cx) {
-     if (space) this.savePanel(space.id, value);
+@@ -84,6 +111,61 @@
      this.showPanel(value, cx);
-+  }
-+
+   }
+ 
 +  // One graph tab per Space is enough: its folder was chosen from that Space
 +  // when it was opened, so selecting it again avoids duplicate tabs.
 +  existingGitGraphTab(space) {
@@ -103,13 +102,15 @@
 +      }
 +      notify({
 +        title: "Git Graph",
-+        body: "当前 Space 没有 Git 仓库。先聚焦项目终端，或从项目仓库打开。",
++        body: "This Space has no Git repository. Focus a project terminal or open one from a repository.",
 +        level: "warning",
 +      });
 +    })().catch(() => {});
-   }
- 
++  }
++
    syncSidebar(sidebar) {
+     const previous = this.sidebarMode;
+     const mode = this.sidebarMode = sidebarMode();
 @@ -172,7 +254,9 @@
        this.selectedIndex = active;
        if (active >= 0) this.scroll.scroll_to_item(active);
@@ -137,7 +138,7 @@
      const sheetInk = sheetColor && inkOn(sheetColor);
      const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
 -    const foot = side => svg(`mods/sheet-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
-+    const foot = side => svg(`mods/sheet-tabs-omp/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
++    const foot = side => svg(`mods/workbench-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
      const item = (c, i) => {
        const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
        const program = lead?.program;
@@ -165,13 +166,14 @@
          .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
            .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
            .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))
---- a/mods/sheet-tabs-omp/mod.json
-+++ b/mods/sheet-tabs-omp/mod.json
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' a/mods/workbench-tabs/mod.json b/mods/workbench-tabs/mod.json
+--- a/mods/workbench-tabs/mod.json	2026-12-05 15:52:52.885753907 +0800
++++ b/mods/workbench-tabs/mod.json	2026-12-05 15:52:52.887770738 +0800
 @@ -1 +1,40 @@
 -{ "place": "none", "title": "Sheet tabs" }
 +{
 +  "place": "none",
-+  "title": "Sheet tabs",
++  "title": "Workbench tabs",
 +  "cloned_from": {
 +    "name": "sheet-tabs",
 +    "version": "0.1.20"
@@ -179,60 +181,39 @@
 +  "palette": [
 +    {
 +      "title": "Engineering: Files",
-+      "command": "sheet-tabs-omp.show-files",
++      "command": "workbench-tabs.show-files",
 +      "words": "files tree preview engineering panel"
 +    },
 +    {
 +      "title": "Engineering: Changes",
-+      "command": "sheet-tabs-omp.show-changes",
++      "command": "workbench-tabs.show-changes",
 +      "words": "changes diff staged engineering panel"
 +    },
 +    {
 +      "title": "Branch PR",
-+      "command": "sheet-tabs-omp.show-pr",
++      "command": "workbench-tabs.show-pr",
 +      "words": "pull request github checks reviews ci engineering panel"
 +    },
 +    {
 +      "title": "Repository Health",
-+      "command": "sheet-tabs-omp.show-health",
++      "command": "workbench-tabs.show-health",
 +      "words": "repository health git status worktree branches stash unpushed engineering panel"
 +    },
 +    {
 +      "title": "Engineering Panel: Hide",
-+      "command": "sheet-tabs-omp.hide-panel",
++      "command": "workbench-tabs.hide-panel",
 +      "words": "hide close engineering panel right"
 +    },
 +    {
 +      "title": "Git Graph",
-+      "command": "sheet-tabs-omp.open-git-graph",
++      "command": "workbench-tabs.open-git-graph",
 +      "words": "git history branches graph"
 +    }
 +  ]
 +}
---- /dev/null
-+++ b/mods/sheet-tabs-omp/SOURCE.md
-@@ -0,0 +1,19 @@
-+# sheet-tabs-omp provenance
-+
-+- Upstream: https://github.com/herdrdev/herdr-app
-+- Upstream path: `mods/sheet-tabs (native)`
-+- Commit/baseline: `Herdr App 0.1.20 shipped mod`
-+- License: Apache-2.0
-+- Copyright: Herdr Desktop contributors; OMP-specific modifications by herdr-workbench contributors
-+
-+## Local changes
-+
-+- Clone of the native `sheet-tabs` mod with Engineering toolbar and palette entries: Files, Changes, PR, Health, Graph, Hide panel, Graph tab reuse.
-+- `names.js` uses a new `title.js` parser to rename OMP tabs from terminal titles while preserving manual tab names.
-+- `sidebar.js`, `foot-left.svg`, `foot-right.svg`, and `preview.svg` are carried from the live baseline.
-+
-+## Redistribution
-+
-+Base mod is Apache-2.0. The OMP naming code is an independent implementation; see `third_party/alanszhang-herdr-omp-auto-tabs/README.md`.
-+
-+See `THIRD_PARTY_NOTICES.md` and `third_party/` for the full license texts. The local diff is recorded in `maintenance/patches/upstream/sheet-tabs-omp.patch` when non-empty.
---- /dev/null
-+++ b/mods/sheet-tabs-omp/names.js
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' a/mods/workbench-tabs/names.js b/mods/workbench-tabs/names.js
+--- a/mods/workbench-tabs/names.js	1970-01-01 07:30:00.000000000 +0730
++++ b/mods/workbench-tabs/names.js	2026-12-05 15:52:52.887644144 +0800
 @@ -0,0 +1,48 @@
 +// Keep OMP tab names in sync with the session title OMP publishes.
 +//
@@ -282,8 +263,32 @@
 +
 +  if (changed) setShared(ASSIGNED_NAMES, assigned);
 +}
---- /dev/null
-+++ b/mods/sheet-tabs-omp/title.js
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' a/mods/workbench-tabs/SOURCE.md b/mods/workbench-tabs/SOURCE.md
+--- a/mods/workbench-tabs/SOURCE.md	1970-01-01 07:30:00.000000000 +0730
++++ b/mods/workbench-tabs/SOURCE.md	2026-12-05 15:52:52.887792789 +0800
+@@ -0,0 +1,19 @@
++# workbench-tabs provenance
++
++- Upstream: https://github.com/herdrdev/herdr-app
++- Upstream path: `mods/sheet-tabs (native)`
++- Commit/baseline: `Herdr App 0.1.20 shipped mod`
++- License: Apache-2.0
++- Copyright: Herdr Desktop contributors; OMP-specific modifications by herdr-workbench contributors
++
++## Local changes
++
++- Clone of the native `sheet-tabs` mod with Engineering toolbar and palette entries: Files, Changes, PR, Health, Graph, Hide panel, Graph tab reuse.
++- `names.js` uses a new `title.js` parser to rename OMP tabs from terminal titles while preserving manual tab names.
++- `sidebar.js`, `foot-left.svg`, `foot-right.svg`, and `preview.svg` are carried from the live baseline.
++
++## Redistribution
++
++Base mod is Apache-2.0. The OMP naming code is an independent implementation; see `third_party/alanszhang-herdr-omp-auto-tabs/README.md`.
++
++See `THIRD_PARTY_NOTICES.md` and `third_party/` for the full license texts. The local diff is recorded in `maintenance/patches/upstream/workbench-tabs.patch` when non-empty.
+diff -ruN '--exclude=gpui-kit.d.ts' '--exclude=jsconfig.json' a/mods/workbench-tabs/title.js b/mods/workbench-tabs/title.js
+--- a/mods/workbench-tabs/title.js	1970-01-01 07:30:00.000000000 +0730
++++ b/mods/workbench-tabs/title.js	2026-12-05 15:52:52.887709645 +0800
 @@ -0,0 +1,27 @@
 +// Parse the session title OMP (oh-my-pi) writes into its terminal title.
 +//

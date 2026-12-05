@@ -1,4 +1,4 @@
-# sheet-tabs-omp maintenance baseline
+# workbench-tabs maintenance baseline
 
 ## Native baseline
 
@@ -10,13 +10,13 @@
 
 Hashes for the workbench copy are in `baseline.txt`. The full live diff is in
 `full.diff`; the repo-relative patch is
-`maintenance/patches/upstream/sheet-tabs-omp.patch`.
+`maintenance/patches/upstream/workbench-tabs.patch`.
 
 ## What differs
 
 1. `main.js` imports `./names.js`, runs `syncOmpNames()` once and every 3
    seconds from `init()`, and adds the Engineering toolbar/palette. The clone
-   asset path is `mods/sheet-tabs-omp/`.
+   asset path is `mods/workbench-tabs/`.
 2. `names.js` renames only tabs whose pane program is OMP, using the pure
    parser in `title.js`. It preserves a name the person typed.
 3. `mod.json` adds `cloned_from` and six palette entries.
@@ -42,13 +42,13 @@ it. The upstream project is cited only as a behavioral reference. See
 
 Do not edit the shipped mod.
 
-1. `herdr-app do mod.clone --name sheet-tabs --as sheet-tabs-omp-next`
+1. `herdr-app do mod.clone --name sheet-tabs --as workbench-tabs-next`
 2. Compare the new native `main.js` with the 0.1.20 hash above.
 3. Copy `title.js`, `names.js`, `sidebar.js`, and the SVG assets from
-   `mods/sheet-tabs-omp/` into the new clone.
+   `mods/workbench-tabs/` into the new clone.
 4. Port the small `main.js` hunks: the `names.js` import, the `init(_props, cx)`
    timer, and the Engineering toolbar/palette. Re-diff if line positions moved.
-5. Point every `mods/sheet-tabs-omp/` asset path at the new clone name.
+5. Point every `mods/workbench-tabs/` asset path at the new clone name.
 6. `herdr-app check <new clone>`, then check OMP and non-OMP tabs, a manual
    rename, and the tab-bar controls in the running app.
 

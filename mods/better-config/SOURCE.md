@@ -9,7 +9,8 @@
 ## Local changes
 
 - `mod.json` adds the `Config` palette entry. JavaScript is unchanged.
-- The live install lacks `icons/check.svg` and `icons/chevron-down.svg`; upstream `mod.json` referenced them. The workbench copy follows the live, working install and does not reference those files.
+- The live install lacked `icons/check.svg` and `icons/chevron-down.svg`, while `main.js` still referenced them. The workbench copy restores both upstream SVGs at the pinned commit, so selected and expandable controls render their icons instead of blank space. No application logic changed.
+- The icons are Lucide-derived; their ISC notice is in `third_party/munza-herdr-mods/LICENSE-lucide.txt`.
 
 ## Redistribution
 

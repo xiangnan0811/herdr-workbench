@@ -2,7 +2,7 @@
   "schema": 1,
   "workbench": {
     "name": "herdr-workbench",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "license": "Apache-2.0"
   },
   "herdr": {
@@ -14,7 +14,7 @@
   "layout": {
     "name": "workbench",
     "file": "layouts/workbench.json",
-    "keys": "keys.snippet.json",
+    "keys": "keys.json",
     "settingsExample": "config/settings.example.json",
     "preview": "preview.png"
   },
@@ -73,11 +73,11 @@
       "installFolder": "mods/better-config",
       "localChanges": [
         "mod.json adds the Config palette entry; JavaScript is unchanged.",
-        "Follows the live install, which omits two upstream icon references."
+        "Restores the two upstream Lucide SVG icons referenced by main.js; mod.json palette entry only."
       ],
       "integrity": {
-        "files": 6,
-        "sha256": "5edfbc6c98477e6dd63d710e1189147bde06ef186141aca21bed4749e56b12b5"
+        "files": 8,
+        "sha256": "6cb9fe7f2457c85578678aaecab59f3e51196bfee123639de2a757ffcdc4e19d"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -85,7 +85,8 @@
         "path": "better-config/mods/better-config"
       },
       "notice": "third_party/munza-herdr-mods/NOTICE",
-      "patch": "maintenance/patches/upstream/better-config.patch"
+      "patch": "maintenance/patches/upstream/better-config.patch",
+      "iconNotice": "third_party/munza-herdr-mods/LICENSE-lucide.txt"
     },
     "better-sidebar": {
       "version": "3.10.0",
@@ -217,13 +218,13 @@
       "build": "third_party/munza-herdr-mods/branch-pr-helper",
       "patch": "maintenance/patches/upstream/branch-pr.patch"
     },
-    "sheet-tabs-omp": {
+    "workbench-tabs": {
       "version": "0.0.0",
       "kind": "derived",
       "license": "Apache-2.0",
       "copyright": "Herdr Desktop contributors; OMP modifications by herdr-workbench contributors",
-      "sourceDoc": "mods/sheet-tabs-omp/SOURCE.md",
-      "installFolder": "mods/sheet-tabs-omp",
+      "sourceDoc": "mods/workbench-tabs/SOURCE.md",
+      "installFolder": "mods/workbench-tabs",
       "localChanges": [
         "Engineering toolbar/palette adds Files, Changes, PR, Health, Graph, Hide panel and Graph tab reuse.",
         "OMP tab naming uses the independently written title.js parser.",
@@ -231,7 +232,7 @@
       ],
       "integrity": {
         "files": 9,
-        "sha256": "2837bac167b4b337a0fa0f3bdf1a699d54b196d3c827a3f23e199685fc892cfb"
+        "sha256": "b9f63a64108b1b531f165ad30c10ac1984d26bfb7bac914410686921ea22d9de"
       },
       "upstream": {
         "repo": "herdrdev/herdr-app",
@@ -239,7 +240,7 @@
         "path": "mods/sheet-tabs"
       },
       "reference": "alanszhang/herdr-omp-auto-tabs@4393d50ed876eac04a5e87c398c78284b6708b53 (no license; no code copied)",
-      "patch": "maintenance/patches/upstream/sheet-tabs-omp.patch"
+      "patch": "maintenance/patches/upstream/workbench-tabs.patch"
     },
     "repository-health": {
       "version": "0.1.0",
@@ -252,8 +253,8 @@
         "Original read-only repository health mod."
       ],
       "integrity": {
-        "files": 4,
-        "sha256": "0f9b4665adeba98a15cbdbeab46d2f8b9854aea632268bbbb143a8960481a453"
+        "files": 5,
+        "sha256": "b9505c64d6b7af5c9336729604315335d84b413aa25818035cf194c15288b304"
       },
       "standalone": {
         "ready": true,
@@ -266,7 +267,7 @@
   "optional": {
     "omp": {
       "mods": [
-        "sheet-tabs-omp"
+        "workbench-tabs"
       ],
       "fallback": "Core mods remain usable; tab naming and OMP palette entries are inert without OMP."
     },

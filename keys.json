@@ -1,0 +1,10 @@
+{
+  "layout:workbench": {
+    "ctrl-alt-1": "workbench-tabs.show-files",
+    "ctrl-alt-2": "workbench-tabs.show-changes",
+    "ctrl-alt-3": "workbench-tabs.show-pr",
+    "ctrl-alt-4": "workbench-tabs.show-health",
+    "ctrl-alt-5": "workbench-tabs.open-git-graph",
+    "ctrl-alt-0": "workbench-tabs.hide-panel"
+  }
+}

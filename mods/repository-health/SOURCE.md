@@ -6,7 +6,9 @@
 
 ## Local changes
 
-- Original mod. No upstream.
+- Original read-only mod.
+- UI copy defaults to English; `props.language` (`zh-CN` or `zh`) selects Simplified Chinese through the local `i18n.js` catalog. No i18n framework or extra dependency.
+- Five files: `main.js`, `parse.js`, `i18n.js`, `mod.json`, `SOURCE.md`.
 
 ## Redistribution
 

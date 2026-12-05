@@ -3,6 +3,66 @@
 All notable changes to this project are documented here.
 The format follows Keep a Changelog; versions use Semantic Versioning.
 
+## [0.2.0] - 2026-12-05
+
+First public-release candidate. Local only; no remote, push, topic, or Release.
+
+### Added
+
+- `keys.json`, a canonical Gallery-installable key file with only the six
+  `layout:workbench` shortcuts.
+- Native Gallery install and collision coverage in
+  `tests/gallery-install.test.mjs`; it renames the layout, mod folders, asset
+  paths, commands, and key section without using the project installer.
+- `tests/gallery.test.mjs` (recipe, manifest, key, font checks) and
+  `tests/degradation.test.mjs` (missing Go, non-OMP parser, no bundled binary).
+- `docs/SECURITY.md` with command execution, network, file access, and
+  dependency disclosures.
+- `docs/RELEASE.md`, `RELEASE_NOTES.md`, and GitHub Actions CI for tests,
+  integrity, and privacy scans.
+- English and Simplified Chinese v0.2 READMEs with install, recovery, dependency
+  degradation, language, and compatibility guidance.
+- `repository-health` i18n module and `language` pane prop, defaulting to English.
+
+### Changed
+
+- Renamed `sheet-tabs-omp` to `workbench-tabs` throughout the layout, mods,
+  patches, manifest, tests, and docs. The tab bar is now generic; OMP title sync
+  remains optional.
+- Bumped the package and workbench manifest to `0.2.0`.
+- Rewrote `RECIPE.md` in the exact Herdr Gallery six-section format.
+- Restored the two upstream Lucide SVGs referenced by Better Config and added
+  the Lucide ISC notice.
+- Updated `toolbar-shortcuts.patch` for the new command names.
+- Repository Health UI defaults to English; Simplified Chinese remains available
+  through a layout prop, with no i18n framework.
+
+### Fixed
+
+- Missing Better Config icons (`icons/check.svg`, `icons/chevron-down.svg`).
+- Stale command names in reference keys, patches, and manifest after the rename.
+- Release docs now distinguish tested from unrun combinations and preserve the
+  v0.1.0 tag/history.
+
+### Verification
+
+- `npm test`: 25/25 passing.
+- `npm run check`: 11 mods, layout, keys, integrity, licenses, notices pass.
+- `check-mods.mjs --rehearse`: all 11 mods pass real `herdr-app 0.1.20` check.
+- All eight upstream patches apply to their pinned trees and match `mods/`
+  (generated files, `SOURCE.md`, and the optional helper binary excluded).
+- Working-tree and history privacy scans pass.
+- Isolated install/uninstall, missing-Go, and native Gallery collision flows pass.
+
+### Known limitations
+
+- Validated only on Linux x86_64 with Herdr 0.1.20.
+- No simultaneous no-OMP/no-`gh`/no-Go/no-font runtime test, no live PR data.
+  A no-`gh`/no-OMP launch with missing fonts and no helper did pass; Go absence is
+  covered by installation/build tests.
+- macOS, Windows/WSL, Wayland, and other Herdr versions remain unverified.
+- CI has not run because no remote exists.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

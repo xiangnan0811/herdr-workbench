@@ -1,4 +1,4 @@
-# sheet-tabs-omp provenance
+# workbench-tabs provenance
 
 - Upstream: https://github.com/herdrdev/herdr-app
 - Upstream path: `mods/sheet-tabs (native)`
@@ -16,4 +16,4 @@
 
 Base mod is Apache-2.0. The OMP naming code is an independent implementation; see `third_party/alanszhang-herdr-omp-auto-tabs/README.md`.
 
-See `THIRD_PARTY_NOTICES.md` and `third_party/` for the full license texts. The local diff is recorded in `maintenance/patches/upstream/sheet-tabs-omp.patch` when non-empty.
+See `THIRD_PARTY_NOTICES.md` and `third_party/` for the full license texts. The local diff is recorded in `maintenance/patches/upstream/workbench-tabs.patch` when non-empty.

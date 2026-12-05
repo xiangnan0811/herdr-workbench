@@ -292,7 +292,7 @@
           "id": "tabs",
           "type": "block",
           "content": {
-            "mod": "sheet-tabs-omp"
+            "mod": "workbench-tabs"
           },
           "size": {
             "px": 46
@@ -456,5 +456,5 @@
     12,
     16
   ],
-  "preview": "mods/sheet-tabs-omp/preview.svg"
+  "preview": "mods/workbench-tabs/preview.svg"
 }
