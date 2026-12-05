@@ -1,8 +1,6 @@
 # herdr-workbench v0.2.0 — release notes
 
-**Status:** local public-release candidate. No remote, push, Gallery topic, or
-GitHub Release has been created. Do not use these notes to announce a release
-until the go/no-go checklist in `docs/RELEASE.md` is complete.
+**First public release:** [xiangnan0811/herdr-workbench](https://github.com/xiangnan0811/herdr-workbench).
 
 ## First public release
 
@@ -35,9 +33,9 @@ tests, CI, install/update/uninstall tools, and English/Chinese documentation.
 
 **Validated:** Linux x86_64, Herdr App 0.1.20, Node.js 20+ for tests/tools.
 
-**Unverified:** macOS, Windows/WSL, Wayland, other Herdr versions, and a
-simultaneous no-OMP/no-`gh`/no-Go/no-font profile. These are documented
-degradation paths, not supported claims. See `docs/COMPATIBILITY.md`.
+**Unverified:** macOS, Windows/WSL, Wayland, and other Herdr versions. Live PR/CI
+data was not exercised. The documented degradation paths are not supported
+claims for those platforms. See `docs/COMPATIBILITY.md`.
 
 ### Verification
 
@@ -47,6 +45,8 @@ degradation paths, not supported claims. See `docs/COMPATIBILITY.md`.
 - Layout, keys, integrity, license, and notice checks pass.
 - Working-tree and Git-history privacy scans pass.
 - Isolated install/uninstall, missing-Go, and native Gallery collision flows pass.
+- An isolated launch without `gh` or OMP, without a helper build, and with
+  nonexistent configured fonts opened the workbench and reported no UI errors.
 
 ### Security
 
@@ -73,6 +73,8 @@ a behavioral reference only; no code from it is included.
 - No live PR/CI data was exercised.
 - Go was not removed from PATH during the GUI launch; the helper was skipped and
   missing-Go installation behavior is tested separately.
-- The OS-level no-font case, macOS, and Windows/WSL were not exercised.
+- The OS-level no-font case, macOS, Windows/WSL, Wayland, and other Herdr
+  versions were not exercised.
 - The t3-inbox upstream license names no copyright holder.
-- The GitHub Actions workflow has not run without a remote.
+- The `herdr-layout` Gallery listing may take up to an hour and is not a code
+  review or an endorsement.

@@ -59,7 +59,8 @@ audited.
 - Live PR/check data against GitHub.
 - macOS, Windows/WSL, Wayland, HiDPI, light/dark theme switching.
 - A Herdr version other than 0.1.20.
-- The GitHub Actions workflow (no remote exists yet).
+- The GitHub Actions workflow result is reported by the repository, not this
+  local compatibility table.
 
 ## Constraints
 

@@ -2,8 +2,9 @@
 
 ## Scope
 
-This repository is a public-release candidate. The review covers source,
-configuration, documentation, tests, patches, screenshots, and Git history.
+This repository is public. This review records the pre-publication check and the
+rules for later changes. It covers source, configuration, documentation, tests,
+patches, screenshots, tags, and Git history.
 
 ## What was removed or excluded
 

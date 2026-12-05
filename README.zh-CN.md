@@ -7,8 +7,9 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 
 ![herdr-workbench 布局](preview.png)
 
-> **状态：** v0.2.0 公开发布候选版，仅存在本地。尚未创建远程仓库、未推送、未添加
-> Gallery Topic、未发布 Release。参见[发布状态](#发布状态)。
+> **状态：** v0.2.0 已正式公开发布。参见
+> [GitHub Release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.2.0)
+> 与[发布状态](#发布状态)。
 
 ## 核心能力
 
@@ -231,19 +232,12 @@ docs/                           安全、兼容性、维护、回滚、隐私、
 
 ## 发布状态
 
-当前是本地 v0.2.0 候选版：没有远程、没有推送、没有 `herdr-layout` Topic、没有
-Release。保留 v0.1.0 标签与历史基线。
+v0.2.0 是首个公开版本，仓库位于
+[`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench)。
+已通过 `herdr-layout` Topic 请求 Gallery 收录；Gallery 最多可能需要一小时展示，
+目前尚未独立确认。
 
-发布前：
-
-1. 获得创建远程仓库和推送的明确授权。
-2. 在干净 checkout 运行 `npm run ci`，并确认 GitHub Actions 成功。
-3. 确认兼容性声明仅为 Linux x86_64 + Herdr App 0.1.20。
-4. 再次人工检查 `RECIPE.md`、`preview.png`、许可证和隐私扫描。
-5. 推送 `main`、保留的 `v0.1.0` 标签和 v0.2.0 标签，然后添加 `herdr-layout`
-   Topic 并发布 Release Notes。
-
-精确命令与 go/no-go 清单见 [`docs/RELEASE.md`](docs/RELEASE.md)。
+保留 `v0.1.0` 标签与历史。后续变更应发布新版本，不移动已发布的标签。
 
 ## 文档
 

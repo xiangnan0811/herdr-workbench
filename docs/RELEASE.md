@@ -1,17 +1,20 @@
 # Release procedure
 
-This document is for the maintainer. It does not authorize a public release.
-Creating a remote, pushing, adding a Gallery topic, or publishing a Release
-requires explicit approval from the repository owner.
+This document records the process used for the public release and the checklist
+for future versions. It does not authorize a release by itself; creating a
+release requires explicit approval from the repository owner.
 
 ## Current state
 
-- Local repository checkout, never the live Herdr config directory.
-- Branch: `main`.
-- Preserved baseline: tag `v0.1.0`, commit `2b2cd64` (do not rewrite or drop it).
-- Candidate version: `0.2.0` in `package.json` and the workbench manifest.
-- No remote, no push, no `herdr-layout` topic, no GitHub Release.
-- A v0.2.0 commit/tag may be created locally only after the checklist passes.
+- Public repository: https://github.com/xiangnan0811/herdr-workbench
+- Branch: `main`; full history is preserved.
+- `v0.1.0` points to `2b2cd64`; do not rewrite, move, or drop it.
+- `v0.2.0` is the first public release; the tag points to the release commit.
+- Required Gallery topic: `herdr-layout`.
+- Do not add `herdr-mod` or publish Repository Health separately in this release.
+
+The release checklist and publishing commands below are retained for future
+versions. They are not permission to move an already published tag.
 
 ## Go/no-go checklist
 
@@ -33,7 +36,7 @@ Run from a clean checkout, not from the live Herdr config:
 
 ## Local candidate commit and tag
 
-Only after the checklist:
+For a future version, only after the checklist:
 
 ```sh
 git status --short
@@ -43,8 +46,9 @@ git tag -a v0.2.0 -m "herdr-workbench v0.2.0"
 git show --stat --oneline v0.2.0
 ```
 
-Do not amend or force-move `v0.1.0`. If a release mistake is found, make a new
-commit and, if necessary, a new version; do not rewrite published history.
+The v0.2.0 release used this flow with explicit owner approval. The historic
+`v0.1.0` tag was recreated once before publication to remove a private email
+from its annotated-tag metadata; the commit it points to was not changed.
 
 ## Publish (requires explicit authorization)
 

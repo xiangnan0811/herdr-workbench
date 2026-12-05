@@ -28,7 +28,7 @@ npm run privacy:history
 pin; it does not prove compatibility.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the same tests, check, and
-privacy scans on Node 20. It has not run yet because the project has no remote.
+privacy scans on Node 20 for the public repository.
 
 ## Changing a mod intentionally
 

@@ -5,7 +5,8 @@ The format follows Keep a Changelog; versions use Semantic Versioning.
 
 ## [0.2.0] - 2026-12-05
 
-First public-release candidate. Local only; no remote, push, topic, or Release.
+First public release, published at
+https://github.com/xiangnan0811/herdr-workbench.
 
 ### Added
 
@@ -61,7 +62,7 @@ First public-release candidate. Local only; no remote, push, topic, or Release.
   A no-`gh`/no-OMP launch with missing fonts and no helper did pass; Go absence is
   covered by installation/build tests.
 - macOS, Windows/WSL, Wayland, and other Herdr versions remain unverified.
-- CI has not run because no remote exists.
+- The first public v0.2.0 release was gated on its GitHub Actions CI run.
 
 ## [0.1.0] - 2026-12-05
 

@@ -7,8 +7,9 @@ non-destructive install, update, and removal tooling.
 
 ![herdr-workbench layout](preview.png)
 
-> **Status:** v0.2.0 public-release candidate, local only. No remote, push,
-> Gallery topic, or Release has been created. See [Release status](#release-status).
+> **Status:** v0.2.0 is the first public release. See the
+> [GitHub release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.2.0)
+> and [Release status](#release-status).
 
 ## Why use it
 
@@ -226,7 +227,7 @@ Not yet exercised end-to-end: Go removed from PATH during a GUI launch, live PR
 actually run.
 
 GitHub Actions is configured for tests, integrity, licenses, and working-tree +
-history privacy scans. It has not run because no remote exists yet.
+history privacy scans in `.github/workflows/ci.yml`.
 
 ## Repository map
 
@@ -261,20 +262,13 @@ project is a behavioral reference only; no code from it is included.
 
 ## Release status
 
-The repository is a local v0.2.0 candidate. There is no remote, no push, no
-`herdr-layout` topic, and no Release. Preserve the v0.1.0 tag and history.
+v0.2.0 is the first public release at
+[`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench).
+The `herdr-layout` topic requests Gallery listing; the Gallery may take up to an
+hour to show it and has not been independently confirmed yet.
 
-Before publishing:
-
-1. Get explicit authorization to create the remote and push.
-2. Run `npm run ci` on a clean checkout and confirm the GitHub Actions run.
-3. Confirm the tested-platform statement: Linux x86_64, Herdr App 0.1.20 only.
-4. Review `RECIPE.md`, `preview.png`, licenses, and the privacy scan once more.
-5. Push `main`, the preserved `v0.1.0` tag, and the v0.2.0 tag; then add the
-   `herdr-layout` topic and publish the release notes.
-
-See [`docs/RELEASE.md`](docs/RELEASE.md) for exact commands and the go/no-go
-checklist.
+Preserve the `v0.1.0` tag and history. Future changes should ship as a new
+version rather than moving a published tag.
 
 ## Documentation
 
