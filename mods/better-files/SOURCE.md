@@ -8,7 +8,7 @@
 
 ## Local changes
 
-- None. The workbench copy matches the live install.
+- `views/ui.js` input fields use the theme background as fill and the theme `input` color as a border.
 
 ## Redistribution
 

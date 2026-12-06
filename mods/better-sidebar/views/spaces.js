@@ -22,6 +22,7 @@ import { spaceFolder, checkoutKey, readCheckout } from "../git/checkouts.js";
 import { loadSettings, duration } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { findNode } from "./find-node.js";
+import { inkOn } from "./ink.js";
 import { TEXT, Icon, IconButton, Badge, Rail, Menu, MenuLabel, MenuOption } from "./ui.js";
 
 // How the spaces list is ordered, picked from the menu beside New space and kept in shared
@@ -1070,7 +1071,7 @@ export class Spaces {
       .justify_center()
       .text_size(TEXT.avatar)
       .font_bold()
-      .text_color("#ffffff")
+      .text_color(inkOn(fill))
       .child([...w.name][0]?.toUpperCase() ?? "?");
   }
 

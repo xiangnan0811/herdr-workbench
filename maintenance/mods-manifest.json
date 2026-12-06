@@ -2,7 +2,7 @@
   "schema": 1,
   "workbench": {
     "name": "herdr-workbench",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "license": "Apache-2.0"
   },
   "herdr": {
@@ -97,11 +97,12 @@
       "installFolder": "mods/better-sidebar",
       "localChanges": [
         "Same-name space disambiguation with folder/branch suffix and tooltip.",
-        "Home-directory shortening no longer depends on a single hard-coded path."
+        "Home-directory shortening no longer depends on a single hard-coded path.",
+        "Space avatars choose black or white text from the fill's relative luminance."
       ],
       "integrity": {
-        "files": 38,
-        "sha256": "73cb32454386c4025f3de6e26f8d238e2b41cce48426d4ad25108ec3cfb24fe3"
+        "files": 39,
+        "sha256": "90122a746de6fd16e0dc2ebe4b32b2e2047068a5f50d3c3db333e999332d1d5e"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -118,16 +119,19 @@
       "copyright": "No explicit copyright line in the LICENSE file",
       "sourceDoc": "mods/t3-inbox/SOURCE.md",
       "installFolder": "mods/t3-inbox",
-      "localChanges": [],
+      "localChanges": [
+        "The Custom snooze dialog inputs and segmented track use the theme background as fill and input as a border."
+      ],
       "integrity": {
         "files": 63,
-        "sha256": "efcaf6c5c8bacf1e4bf407186033049cb19d35def9500e153fc4747808f14d4b"
+        "sha256": "e0c7f0e9d75425b2577865073f8946e57e77fd672d8bfbe610dfb123b4a68ef2"
       },
       "upstream": {
         "repo": "JinJieBeWater/herdr-t3-inbox",
         "commit": "cdda2d5147980ca957093976c01f0edbd2191619",
         "path": "mods/t3-inbox"
-      }
+      },
+      "patch": "maintenance/patches/upstream/t3-inbox.patch"
     },
     "better-changes": {
       "version": "2.7.0",
@@ -160,17 +164,20 @@
       "copyright": "Copyright 2026 Tawsif Aqib",
       "sourceDoc": "mods/better-files/SOURCE.md",
       "installFolder": "mods/better-files",
-      "localChanges": [],
+      "localChanges": [
+        "Input fields use the theme background as fill and the theme input color as a border, so light-theme placeholders and text stay readable."
+      ],
       "integrity": {
         "files": 37,
-        "sha256": "323c51357c95b9a5ecf7f3e7f33fbf777c2e2411e1007a993751b1155d2a655f"
+        "sha256": "266f968d2f1ae0e56c5a2402085ceb518e087a97f12ea0c6f2ed59f4c2edbd18"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
         "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",
         "path": "better-files/mods/better-files"
       },
-      "notice": "third_party/munza-herdr-mods/NOTICE"
+      "notice": "third_party/munza-herdr-mods/NOTICE",
+      "patch": "maintenance/patches/upstream/better-files.patch"
     },
     "git-graph": {
       "version": "0.0.0",
@@ -203,11 +210,12 @@
       "installFolder": "mods/branch-pr",
       "localChanges": [
         "Context key includes all pane branches; 1.5s poll, 250ms ask, 5s Git HEAD probe.",
-        "Prebuilt helper is not vendored; Apache-2.0 Go source is built by the installer."
+        "Prebuilt helper is not vendored; Apache-2.0 Go source is built by the installer.",
+        "The PR search input uses the theme background as fill and input as border."
       ],
       "integrity": {
         "files": 41,
-        "sha256": "2cce3e734691dd655ac80e898bce1636ab23ed5147e55b32c60fb308f8dae958"
+        "sha256": "9a93ea17661ac86fe26346d0c4e12e261ac54384a325810fa31c33759acaa77b"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -261,6 +269,41 @@
         "dependsOnLayout": false,
         "dependsOnOtherMods": false,
         "note": "Read-only; no imports from workbench mods. Can be published as a separate Gallery mod with its own preview and RECIPE."
+      }
+    }
+  },
+  "themes": {
+    "wb-daylight": {
+      "version": "0.1.0",
+      "license": "Apache-2.0",
+      "appearance": "light",
+      "file": "themes/wb-daylight.json",
+      "description": "Cool white and blue, the daylight default for the Workbench light collection.",
+      "integrity": {
+        "files": 1,
+        "sha256": "4e6eb1b48dc73cf81b7a75e1b09953c5a42f10017089e884d29fd0f1e00bd7c2"
+      }
+    },
+    "wb-linen": {
+      "version": "0.1.0",
+      "license": "Apache-2.0",
+      "appearance": "light",
+      "file": "themes/wb-linen.json",
+      "description": "Warm paper and brown, for low-glare daylight work.",
+      "integrity": {
+        "files": 1,
+        "sha256": "fee5db73312100e842d42b966221ba7febdc8a589c006acfc2667e249e45dbcb"
+      }
+    },
+    "wb-mist": {
+      "version": "0.1.0",
+      "license": "Apache-2.0",
+      "appearance": "light",
+      "file": "themes/wb-mist.json",
+      "description": "Cool grey-green, the quietest of the three light themes.",
+      "integrity": {
+        "files": 1,
+        "sha256": "6eaa7dd4b9f68c50f38d81ce396de528f6ca54c401af0f6c1c73614b4c32a872"
       }
     }
   },

@@ -1,0 +1,49 @@
+diff --git a/mods/t3-inbox/snooze.js b/mods/t3-inbox/snooze.js
+index b689837..180fc68 100644
+--- a/mods/t3-inbox/snooze.js
++++ b/mods/t3-inbox/snooze.js
+@@ -128,7 +128,7 @@ export function customView(view) {
+   const t = theme(), done = () => closeOverlay(props().overlay);
+   const label = (text) => div().text_size(14).line_height("16px").font_medium().text_color(t.foreground).child(text);
+   // 11 and T3's 1px border, as its controls count their padding.
+-  const input = (state) => h_flex().h(32).px(11).rounded(8).border(1).border_color(t.border).bg(t.input).items_center()
++  const input = (state) => h_flex().h(32).px(11).rounded(8).border(1).border_color(t.input).bg(t.background).items_center()
+     .child(Input.new(state).flex_1().h_full().text_size(14).text_color(t.foreground));
+   const choice = (id, on, name, pick) => stop(view, t, id, h_flex().id(id).h(24).flex_1().px(10).rounded(6).items_center().justify_center().text_size(12).font_medium()
+     .when(on, (el) => el.bg(t.selected)).text_color(on ? t.foreground : t.dim).hover((s) => s.text_color(t.foreground))
+@@ -154,7 +154,7 @@ export function customView(view) {
+     showUnits(false);
+     view.unitFocus.focus();
+   };
+-  const unitTrigger = stop(view, t, "custom-unit-button", h_flex().id("custom-unit-button").w_full().h(32).px(11).gap(8).rounded(8).border(1).border_color(t.border).bg(t.input).items_center().cursor_pointer()
++  const unitTrigger = stop(view, t, "custom-unit-button", h_flex().id("custom-unit-button").w_full().h(32).px(11).gap(8).rounded(8).border(1).border_color(t.input).bg(t.background).items_center().cursor_pointer()
+     .on_hover((on) => { view.overUnit = on; })
+     .on_size_change((size) => { view.unitW = size.width / zoom; })
+     .on_click((_e, cx) => {
+@@ -202,7 +202,7 @@ export function customView(view) {
+             }
+             cx.notify();
+           })
+-          .trigger(stop(view, t, "custom-date-button", h_flex().id("custom-date-button").h(32).px(11).gap(8).rounded(8).border(1).border_color(t.border).bg(t.input).items_center().cursor_pointer()
++          .trigger(stop(view, t, "custom-date-button", h_flex().id("custom-date-button").h(32).px(11).gap(8).rounded(8).border(1).border_color(t.input).bg(t.background).items_center().cursor_pointer()
+             .role("button").accessibility_label("Choose snooze date")
+             .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(`${MONTHS[view.date.getMonth()].slice(0, 3)} ${view.date.getDate()}, ${view.date.getFullYear()}`))
+             .child(svg("mods/t3-inbox/icons/calendar.svg").size(16).mr(-2).flex_none().text_color(t.muted)), 8))
+@@ -211,7 +211,7 @@ export function customView(view) {
+     : h_flex().gap(12)
+       // As T3's NumberField: − and + either side of the amount, in the frame the other fields have.
+       .child(v_flex().flex_1().min_w(0).gap(8).child(label("Snooze for"))
+-        .child(NumberInput.new(view.amount).h(32).rounded(8).border(1).border_color(t.border).bg(t.input).text_size(14).text_color(t.foreground)
++        .child(NumberInput.new(view.amount).h(32).rounded(8).border(1).border_color(t.input).bg(t.background).text_size(14).text_color(t.foreground)
+           .decrement_button(stepper("minus", "Decrease duration", "l"))
+           .increment_button(stepper("plus", "Increase duration", "r"))))
+       .child(v_flex().flex_1().min_w(0).gap(8).child(label("Unit")).child(unit));
+@@ -224,7 +224,7 @@ export function customView(view) {
+       .child(div().line_height("20px").text_color(t.muted).child("Choose when snoozed agents return to your inbox.")))
+     .child(v_flex().flex_none().px(24).pt(4).pb(24).gap(16)
+       // T3's segmented group: the track and 2 around its toggles.
+-      .child(h_flex().gap(2).p(2).rounded(8).bg(t.input)
++      .child(h_flex().gap(2).p(2).rounded(8).bg(t.background)
+         .child(choice("mode-date", view.mode === "date", "Date and time", () => { view.mode = "date"; view.time.focus(); }))
+         .child(choice("mode-duration", view.mode === "duration", "Duration", () => { view.mode = "duration"; view.amount.focus(); })))
+       .child(when)

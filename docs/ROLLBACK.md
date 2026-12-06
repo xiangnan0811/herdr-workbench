@@ -10,8 +10,8 @@ $XDG_STATE_HOME/herdr-workbench/install-<app-home-hash>.json
 ```
 
 The state records the app home, layout name and hash, installed mod folders,
-per-file hashes, and the key section that was added. Backups are written next to
-it under `backups/`.
+installed themes, per-file hashes, and the key section that was added. Backups are
+written next to it under `backups/`.
 
 The installer does not overwrite an existing layout, mod folder, or key section
 by default. `--on-conflict rename` installs namespaced copies instead. The
@@ -28,24 +28,32 @@ The default uninstall:
 
 1. Verifies the recorded files against the state hashes.
 2. Copies removed files to a timestamped backup.
-3. Removes the recorded mod directories and the installed layout.
+3. Removes the recorded mod directories, installed layout, and recorded themes.
 4. Removes only the `layout:<name>` key section that the installer added.
 5. Removes the state file; the backup remains.
 
-If files were edited after install, uninstall refuses by default. Use `--force`
-only after reviewing the dry-run and accepting that those edits will be backed
-up and removed. `--no-backup` is not recommended.
+If mods or themes were edited after install, uninstall refuses by default and
+keeps those files. Use `--force` only after reviewing the dry-run and accepting
+that those edits will be backed up and removed. `--no-backup` is not recommended.
+
+Before removing the theme currently selected by a layout, switch that layout to
+Paper or another theme. Herdr 0.1.20 can fall back to the dark half while
+Appearance remains Light, and it keeps the stale theme ID across restart. The
+uninstaller warns when it detects this but does not change your light/dark
+choice; reinstall the theme file (or `themes/` backup) to restore it by hot
+reload.
 
 ## If the uninstaller cannot run
 
 Use the state file as the source of truth:
 
-1. Read the state JSON and note `layoutFile`, `mods[*].path`,
+1. Read the state JSON and note `layoutFile`, `mods[*].path`, `themes[*].path`,
    `keysSection`, and `keysEntry`.
-2. Copy the affected layout and mod directories to a safe location.
+2. Copy the affected layout, mod, and theme files to a safe location.
 3. Remove only the recorded paths.
-4. Open `keys.json` and remove the section named by `keysSection`. Do not remove
-   other sections.
+4. Open `keys.json` and remove the section named by `keysSection` only when
+   `keysEntry` is non-null (the installer actually added that section). If
+   `keysEntry` is null, leave `keys.json` untouched. Do not remove other sections.
 5. Run `herdr-app check`.
 6. Restart Herdr.
 

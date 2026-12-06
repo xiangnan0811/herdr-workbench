@@ -63,7 +63,7 @@ Before publishing or replacing `preview.png`:
    internal URL, or private repository path.
 4. Prefer a dedicated demo repository and a temporary Herdr home.
 
-The v0.2 candidate preview was reviewed at 1920x1230: it shows a synthetic
+The release preview remains the v0.2 synthetic image reviewed at 1920x1230: it shows a synthetic
 `herdr-workbench (demo)` repository, synthetic tab names, an English UI, and no
 real project, user, or host data. Re-review it if replaced.
 
@@ -72,7 +72,7 @@ real project, user, or host data. Re-review it if replaced.
 If a secret was ever committed, removing it from the working tree is not enough.
 Rewrite history before publishing, rotate the credential, and re-run the history
 scan. The v0.1.0 baseline and its history must be scanned before the first public
-push; the v0.2 candidate is scanned again after its commit.
+push; the v0.3 candidate is scanned again after its commit.
 
 ## Runtime data
 

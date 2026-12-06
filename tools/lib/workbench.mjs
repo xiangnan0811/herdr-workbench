@@ -105,6 +105,65 @@ export function modNames(manifest = loadManifest()) {
   return Object.keys(manifest.mods);
 }
 
+// Herdr 0.1.20 rejects a theme file with an unrecognised top-level field, so
+// `name`/`title` cannot be used for display names: the file stem is the label.
+export const THEME_COLOR_KEYS = [
+  "chrome", "canvas", "surface", "popover", "raised", "hover", "selected",
+  "border", "input", "muted", "dim", "accent", "solid", "working",
+  "blocked", "done", "idle", "unknown", "accent_foreground", "solid_foreground",
+];
+const THEME_HEX = /^#[0-9a-f]{6}$/i;
+
+/** Structural checks shared by the installer and maintenance/check-mods.mjs. */
+export function validateTheme(theme) {
+  const errors = [];
+  const allowed = new Set(["background", "foreground", "selection", "cursor", "ansi", "colors"]);
+  if (!theme || typeof theme !== "object" || Array.isArray(theme)) return ["theme must be a JSON object"];
+  for (const key of Object.keys(theme)) {
+    if (!allowed.has(key)) errors.push(`unknown top-level field: ${key}`);
+  }
+  for (const key of ["background", "foreground", "selection"]) {
+    if (!THEME_HEX.test(theme[key] ?? "")) errors.push(`${key} must be #rrggbb`);
+  }
+  if (theme.cursor !== undefined && !THEME_HEX.test(theme.cursor)) errors.push("cursor must be #rrggbb");
+  if (!Array.isArray(theme.ansi) || theme.ansi.length !== 16) errors.push("ansi must contain 16 colors");
+  else theme.ansi.forEach((color, i) => { if (!THEME_HEX.test(color ?? "")) errors.push(`ansi[${i}] must be #rrggbb`); });
+  if (theme.colors !== undefined) {
+    if (!theme.colors || typeof theme.colors !== "object" || Array.isArray(theme.colors)) errors.push("colors must be an object");
+    else for (const [key, color] of Object.entries(theme.colors)) {
+      if (!THEME_COLOR_KEYS.includes(key)) errors.push(`unknown colors.${key}`);
+      if (!THEME_HEX.test(color ?? "")) errors.push(`colors.${key} must be #rrggbb`);
+    }
+  }
+  return errors;
+}
+
+/** `[id, spec]` for every theme in the manifest, with its source file. */
+export function themeEntries(manifest = loadManifest()) {
+  return Object.entries(manifest.themes ?? {}).map(([id, spec]) => ({
+    id, spec, source: path.join(REPO_ROOT, spec.file), file: `${id}.json`,
+  }));
+}
+
+export function themeTarget(appHome, id) {
+  return path.join(appHome, "themes", `${id}.json`);
+}
+
+export function relativeLuminance(hex) {
+  const digits = String(hex ?? "").replace(/^#/, "");
+  if (!/^[0-9a-f]{6}$/i.test(digits)) return null;
+  const lin = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const [r, g, b] = [0, 2, 4].map((i) => lin(parseInt(digits.slice(i, i + 2), 16)));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(a, b) {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  if (la === null || lb === null) return null;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
 export function commandAvailable(command) {
   const result = spawnSync(command, ["--version"], { encoding: "utf8", timeout: 10000 });
   return !result.error && result.status === 0;

@@ -7,8 +7,8 @@ non-destructive install, update, and removal tooling.
 
 ![herdr-workbench layout](preview.png)
 
-> **Status:** v0.2.0 is the first public release. See the
-> [GitHub release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.2.0)
+> **Status:** v0.3.0 adds the optional Workbench light theme collection. See the
+> [GitHub release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.3.0)
 > and [Release status](#release-status).
 
 ## Why use it
@@ -32,8 +32,9 @@ non-destructive install, update, and removal tooling.
 
 ## What is included
 
-One `layouts/workbench.json`, eleven mods, six layout shortcuts, a small settings
-example, upstream pins, patches, tests, CI, and install/update/uninstall tools.
+One `layouts/workbench.json`, eleven mods, three optional light themes, six
+layout shortcuts, a small settings example, upstream pins, patches, tests, CI,
+and install/update/uninstall tools.
 
 | Area | Capability | Mod |
 | --- | --- | --- |
@@ -50,6 +51,22 @@ example, upstream pins, patches, tests, CI, and install/update/uninstall tools.
 | Alerts | Bounded desktop notification queue | `better-alerts` |
 
 The native `sheet-side` and `sheet-pane` mods ship with Herdr and are not copied.
+
+### Light themes
+
+The optional themes are plain Herdr theme files. They change Herdr chrome and the
+Workbench panels; terminals and agent TUIs still draw their own colors.
+
+| Herdr name | ID | Background | Chrome | Surface | Selected | Intended use |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wb Daylight | `wb-daylight` | `#F7F9FC` | `#E6EBF3` | `#F0F4F9` | `#D8E7FA` | Neutral, slightly cool daylight |
+| Wb Linen | `wb-linen` | `#FAF8F4` | `#EAE6DF` | `#F2EEE7` | `#E8DDC7` | Warm paper without a yellow cast |
+| Wb Mist | `wb-mist` | `#F5F8F8` | `#E3EBE9` | `#ECF2F0` | `#D4E7E3` | Cool, low-chroma light gray |
+
+Herdr derives the label from the filename stem, so the stable lowercase IDs appear
+as `Wb Daylight`, `Wb Linen`, and `Wb Mist`. There is no separate display-name
+field in Herdr 0.1.20; adding one makes the theme invalid.
+
 Exact upstream commits, local changes, licenses, and integrity hashes are in
 [`maintenance/mods-manifest.json`](maintenance/mods-manifest.json); provenance is
 in each mod's `SOURCE.md`.
@@ -91,7 +108,10 @@ The Gallery agent reads [`RECIPE.md`](RECIPE.md) and the files, then:
    `keys.json`.
 4. Runs `herdr-app check` on each mod and switches the layout.
 
-It does not copy `RECIPE.md` or `preview.png` into the config. If the layout name
+It does not copy `RECIPE.md` or `preview.png` into the config. The Gallery recipe
+covers layout, mods, and keys only; the three light themes are installed by the
+project installer. For a native Gallery install, copy `themes/wb-*.json` into the
+config's `themes/` folder yourself. If the layout name
 or a mod folder already exists, rename the new copy and rewrite the layout,
 asset paths, commands, and key prefixes. Do not overwrite user files. The
 [`tests/gallery-install.test.mjs`](tests/gallery-install.test.mjs) test exercises
@@ -121,9 +141,18 @@ Useful options:
 --on-conflict MODE   abort (default) or rename
 --skip-keys          Do not add the layout key section
 --no-check           Skip herdr-app check (not recommended)
+--themes-only        Install the light themes without layout or mods
+--no-themes          Do not install the light themes
 --no-build           Do not build the optional Branch PR helper
 --create-home        Create the config folder if missing
 ```
+
+The default install writes layout, mods, and themes. Theme installation is
+recorded separately and never changes `settings.json`, the current layout, or the
+selected light/dark theme. `--no-themes` is remembered: a later `update --apply`
+will not add the collection, while `install --themes-only` adds it without
+touching the layout or mods. A full install with `--no-themes` is refused when the
+config already owns installed themes; uninstall those themes first.
 
 Try it without touching the live setup:
 
@@ -137,6 +166,49 @@ node tools/uninstall.mjs --app-home "$tmp" --dry-run
 The Branch PR helper is built from vendored Apache-2.0 Go source. If Go is
 missing, installation continues with a warning and Branch PR reports that the
 helper is unavailable. Nothing else fails.
+
+## Light theme install and switching
+
+Install the themes with the rest of the workbench, or beside an existing setup:
+
+```sh
+node tools/install.mjs --themes-only --create-home
+node tools/install.mjs --themes-only          # kept unchanged on repeat
+```
+
+Open **Settings → Look → Theme**, choose **Light**, and pick `Wb Daylight`,
+`Wb Linen`, or `Wb Mist`. Each layout keeps its own light and dark choice; the
+light themes do not switch the layout or replace a user theme. From a shell:
+
+```sh
+herdr-app do app.theme --name wb-linen   # changes the current layout's light half
+```
+
+Theme files are watched by Herdr and reload without restarting the app. The
+selection is stored per layout and survives an app restart.
+
+**Remove a selected theme only after switching away from it.** Herdr 0.1.20 does
+not reliably fall back to Paper when the selected light theme file disappears: it
+can keep the stale ID and render the layout's dark theme even though Appearance
+is Light, including after restart. Reinstalling the file restores the look by hot
+reload. The uninstaller warns when a theme is currently selected and never
+rewrites the user's light/dark choice; switch to Paper or another light theme
+first.
+
+To customize a theme, copy it to a new filename under `themes/` and edit the
+copy; do not edit the installed `wb-*` file if you want updates to apply. The
+installer and updater never overwrite a recorded theme edited after install.
+`node tools/update.mjs --apply` adds or updates themes, and `--force` is required
+to replace an edited one. Uninstall removes recorded themes and keeps edited ones
+unless `--force` is used; removed and replaced files are backed up under
+`$XDG_STATE_HOME/herdr-workbench`.
+
+Terminal applications such as OMP, pi, Codex, and Claude Code keep their own
+palette. A light Herdr theme changes the chrome and Workbench surfaces around
+them, not their ANSI colors or backgrounds. OMP and pi are configured with dark
+themes here; Claude Code uses `auto`; Codex has a separate light desktop chrome
+theme. Use each application's light setting when its own dark surface clashes
+with a light Workbench.
 
 ## Optional dependencies
 
@@ -187,28 +259,30 @@ screenshots. Review [`preview.png`](preview.png) and any new image by hand.
 ```sh
 node maintenance/check-mods.mjs --updates   # optional network check of upstream HEAD
 node tools/update.mjs                       # dry-run by default
-node tools/update.mjs --apply               # backup, update only matching files, verify
+node tools/update.mjs --apply               # backup, update mods/layout/themes, verify
 node tools/uninstall.mjs --dry-run
 node tools/uninstall.mjs
 ```
 
-`update` refuses to overwrite files edited after install unless `--force` is
-used. `uninstall` removes only recorded files, keeps a backup under
+`update` refuses to overwrite mods or themes edited after install unless
+`--force` is used. `uninstall` removes only recorded files (including themes),
+keeps a backup under
 `$XDG_STATE_HOME/herdr-workbench` by default, and restores only the key section
 the installer added. See [`docs/ROLLBACK.md`](docs/ROLLBACK.md) for manual
 recovery and conflict handling.
 
 ## Verification and compatibility
 
-**Declared support for v0.2:** Linux x86_64 with Herdr App 0.1.20. macOS,
-Windows/WSL, Wayland, and other Herdr versions are **unverified** and are not
-release blockers for the first public version, but must not be described as
-supported.
+**Declared support for v0.3:** Linux x86_64 with Herdr App 0.1.20. macOS,
+Windows/WSL, other Wayland compositors, and display scales other than 100%/150%
+are **unverified** and are not release blockers for this release, but must not
+be described as supported.
 
 Actual local evidence:
 
-- `npm test`: 25/25 tests passing (Gallery flow, install/uninstall, missing Go,
-  language fallback, linking, hashes, parsers, privacy-adjacent checks).
+- `npm test`: 47/47 tests passing (Gallery flow, install/uninstall, missing Go,
+  language fallback, linking, hashes, parsers, theme structure/contrast/lifecycle,
+  privacy-adjacent checks).
 - `npm run check`: all 11 mods, layout, keys, integrity, licenses, and notices.
 - `node maintenance/check-mods.mjs --rehearse`: real `herdr-app 0.1.20` check on
   all 11 mods.
@@ -221,10 +295,19 @@ Actual local evidence:
   `herdr-app`.
 - Native Gallery collision flow, exercised without the project installer.
 - Manual preview in isolated Xvfb with a synthetic repository.
+- Light themes in an isolated Herdr home and Xvfb GUI: Settings listed all three,
+  GUI and CLI switching worked, light/dark choices were independent, Linen
+  survived a restart, theme files hot-reloaded, and Paper/Graphite rendered as
+  expected. Screenshots are kept outside the release tree.
+- Final palette in an isolated Wayland window on a physical 4K display at 150%
+  scale (`3840×2109` capture); all three themes rendered with the approved values.
+- Native fallback probe: deleting the selected light theme at runtime fell back to
+  the selected dark theme while Appearance stayed Light and the stale ID survived
+  restart; reinstalling the file restored it. Uninstall now warns.
 
-Not yet exercised end-to-end: Go removed from PATH during a GUI launch, live PR
- data, macOS, Windows/WSL. The compatibility table distinguishes what was
-actually run.
+Not yet exercised end-to-end: Go removed from PATH during a GUI launch, live
+GitHub PR/CI data, macOS, Windows/WSL, and display scales other than 100%/150%.
+The compatibility table distinguishes what was actually run.
 
 GitHub Actions is configured for tests, integrity, licenses, and working-tree +
 history privacy scans in `.github/workflows/ci.yml`.
@@ -262,13 +345,14 @@ project is a behavioral reference only; no code from it is included.
 
 ## Release status
 
-v0.2.0 is the first public release at
+v0.3.0 is the current public release at
 [`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench).
+It keeps the v0.2.0 layout and eleven mods, and adds three optional light themes.
 The `herdr-layout` topic requests Gallery listing; the Gallery may take up to an
 hour to show it and has not been independently confirmed yet.
 
-Preserve the `v0.1.0` tag and history. Future changes should ship as a new
-version rather than moving a published tag.
+Preserve the `v0.1.0` and `v0.2.0` tags and history. Future changes should ship
+as a new version rather than moving a published tag.
 
 ## Documentation
 

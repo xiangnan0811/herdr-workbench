@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import {
   REPO_ROOT,
@@ -8,6 +7,7 @@ import {
   buildBranchPr,
   checkMods,
   copyTree,
+  fileHash,
   hashTree,
   loadManifest,
   makeTemp,
@@ -18,6 +18,7 @@ import {
   rewriteModNames,
   stateDir,
   statePath,
+  themeTarget,
   writeJson,
 } from "./lib/workbench.mjs";
 
@@ -27,7 +28,7 @@ function usage() {
   --app-home DIR   Herdr config folder (default: $HERDR_APP_HOME or ~/.config/herdr-app)
   --dry-run        Show what would change (default)
   --apply          Back up, update and verify the installation
-  --force          Update mods whose installed files were edited
+  --force          Update mods/themes whose installed files were edited
   --no-check       Skip herdr-app check
   --no-build       Do not rebuild the Branch PR helper
 `);
@@ -75,10 +76,63 @@ for (const [name, entry] of Object.entries(state.mods)) {
 }
 for (const row of rows) console.log(`${row.name.padEnd(18)} ${row.action}`);
 
-const layoutChanged = state.layoutHash && fs.existsSync(state.layoutFile)
+// Themes can be added to an install that predates the collection. Recorded
+// files are only replaced when they still match the bytes we installed.
+const themeRows = [];
+const manifestThemes = manifest.themes ?? {};
+const stateThemes = state.themes ?? {};
+const themeIds = new Set([...Object.keys(stateThemes), ...Object.keys(manifestThemes)]);
+for (const id of themeIds) {
+  const entry = stateThemes[id];
+  const spec = manifestThemes[id];
+  const source = spec ? path.join(REPO_ROOT, spec.file) : null;
+  if (!entry) {
+    if (state.themesOptOut) continue;
+    const target = themeTarget(appHome, id);
+    if (!source || !fs.existsSync(source)) continue;
+    if (!fs.existsSync(target)) {
+      themeRows.push({ id, action: "add", target, source, entry: null });
+      changed = true;
+    } else if (fileHash(target) === fileHash(source)) {
+      themeRows.push({ id, action: "adopt", target, source, entry: null });
+      changed = true;
+    } else {
+      themeRows.push({ id, action: "skip (unrecorded theme exists)", target, source, entry: null });
+    }
+    continue;
+  }
+  const target = entry.path;
+  if (!source) {
+    themeRows.push({ id, action: "skip (not in manifest)", target, source: null, entry });
+    continue;
+  }
+  if (!fs.existsSync(source)) {
+    themeRows.push({ id, action: "skip (source theme missing)", target, source, entry });
+    continue;
+  }
+  if (!fs.existsSync(target)) {
+    themeRows.push({ id, action: "restore", target, source, entry });
+    changed = true;
+    continue;
+  }
+  if (entry.adopted && !force) {
+    themeRows.push({ id, action: "skip (adopted user theme left untouched)", target, source, entry });
+    continue;
+  }
+  const drift = fileHash(target) !== entry.integrity?.sha256;
+  const update = fileHash(target) !== fileHash(source);
+  if (drift && !force) themeRows.push({ id, action: "skip (installed theme edited)", target, source, entry, drift, update });
+  else if (update) {
+    themeRows.push({ id, action: drift ? "replace (edited; --force)" : "update", target, source, entry, drift, update });
+    changed = true;
+  } else themeRows.push({ id, action: "unchanged", target, source, entry, drift, update });
+}
+for (const row of themeRows) console.log(`${`theme:${row.id}`.padEnd(18)} ${row.action}`);
+
+const layoutChanged = state.layoutFile && state.layoutHash && fs.existsSync(state.layoutFile)
   ? hashTree(path.dirname(state.layoutFile)).perFile[path.basename(state.layoutFile)] !== state.layoutHash
   : false;
-console.log(`layout             ${layoutChanged ? "installed layout was edited; left untouched" : "regenerate from repo"}`);
+if (state.layoutFile) console.log(`layout             ${!fs.existsSync(state.layoutFile) ? "installed layout is missing; left missing" : layoutChanged ? "installed layout was edited; left untouched" : "regenerate from repo"}`);
 console.log(`state              ${stateFile}`);
 console.log(`workbench          ${state.workbenchVersion} -> ${VERSION}`);
 
@@ -93,14 +147,16 @@ fs.mkdirSync(backup, { recursive: true });
 writeJson(path.join(backup, "state.json"), state);
 
 const replaced = [];
-const layoutBackup = path.join(backup, `layout-${state.layout}.json`);
+const createdThemes = [];
+const layoutBackup = state.layoutFile ? path.join(backup, `layout-${state.layout}.json`) : null;
 const restore = () => {
   for (const { target, saved } of replaced) {
     removeTree(target);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.cpSync(saved, target, { recursive: true });
   }
-  if (fs.existsSync(layoutBackup)) fs.copyFileSync(layoutBackup, state.layoutFile);
+  for (const file of createdThemes) fs.rmSync(file, { force: true });
+  if (layoutBackup && fs.existsSync(layoutBackup)) fs.copyFileSync(layoutBackup, state.layoutFile);
 };
 
 try {
@@ -143,7 +199,34 @@ try {
     }
   }
 
-  if (!layoutChanged && fs.existsSync(state.layoutFile)) {
+  for (const row of themeRows) {
+    if (["add", "restore"].includes(row.action)) {
+      fs.mkdirSync(path.dirname(row.target), { recursive: true });
+      if (fs.existsSync(row.target)) {
+        const saved = path.join(backup, "themes", path.basename(row.target));
+        fs.mkdirSync(path.dirname(saved), { recursive: true });
+        fs.copyFileSync(row.target, saved);
+        replaced.push({ target: row.target, saved });
+      } else {
+        createdThemes.push(row.target);
+      }
+      fs.copyFileSync(row.source, row.target);
+      console.log(`${row.action} theme:${row.id}`);
+    } else if (row.action === "update" || row.action.startsWith("replace")) {
+      const saved = path.join(backup, "themes", path.basename(row.target));
+      fs.mkdirSync(path.dirname(saved), { recursive: true });
+      fs.copyFileSync(row.target, saved);
+      replaced.push({ target: row.target, saved });
+      fs.copyFileSync(row.source, row.target);
+      console.log(`updated theme:${row.id}`);
+    }
+  }
+
+  if (!state.layoutFile) {
+    // Themes-only install: nothing to regenerate.
+  } else if (!fs.existsSync(state.layoutFile)) {
+    console.warn("WARN installed layout is missing; left missing. Reinstall or restore it from backup.");
+  } else if (!layoutChanged) {
     fs.copyFileSync(state.layoutFile, layoutBackup);
     writeJson(state.layoutFile, rewriteLayout(readJson(path.join(REPO_ROOT, manifest.layout.file)), renameMap));
     console.log(`updated layout ${state.layout}`);
@@ -158,21 +241,41 @@ try {
     }
   }
 
-  if (!noCheck) {
+  if (!noCheck && Object.keys(state.mods).length) {
     const results = checkMods(Object.values(state.mods).map((entry) => entry.path), appHome);
     for (const result of results) {
       if (!result.ok) throw new Error(`installed mod failed herdr-app check: ${path.basename(result.dir)}\n${result.output}`);
     }
   }
 
+  const nextThemes = { ...stateThemes };
+  for (const row of themeRows) {
+    if (!row.source) continue;
+    if (["add", "adopt", "restore", "update"].includes(row.action) || row.action.startsWith("replace")) {
+      nextThemes[row.id] = {
+        installedAs: row.entry?.installedAs ?? row.id,
+        path: row.target,
+        sourceVersion: manifestThemes[row.id]?.version,
+        integrity: { files: 1, sha256: fileHash(row.target) },
+        ...(row.action === "adopt" ? { adopted: true } : {}),
+      };
+    }
+  }
+  const updatedMods = new Set(rows
+    .filter((row) => row.update && (!row.drift || force))
+    .map((row) => row.name));
   const nextState = {
     ...state,
     workbenchVersion: VERSION,
-    layoutHash: hashTree(path.dirname(state.layoutFile)).perFile[path.basename(state.layoutFile)],
-    mods: Object.fromEntries(Object.entries(state.mods).map(([name, entry]) => [name, {
+    // An edited layout is left untouched; keep its old hash so uninstall still sees the drift.
+    layoutHash: state.layoutFile && !layoutChanged && fs.existsSync(state.layoutFile)
+      ? hashTree(path.dirname(state.layoutFile)).perFile[path.basename(state.layoutFile)]
+      : state.layoutHash ?? null,
+    themes: nextThemes,
+    mods: Object.fromEntries(Object.entries(state.mods).map(([name, entry]) => [name, updatedMods.has(name) ? {
       ...entry,
       integrity: hashTree(entry.path),
-    }])),
+    } : entry])),
     updatedAt: new Date().toISOString(),
     lastBackup: backup,
   };

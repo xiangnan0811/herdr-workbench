@@ -30,6 +30,39 @@ pin; it does not prove compatibility.
 GitHub Actions (`.github/workflows/ci.yml`) runs the same tests, check, and
 privacy scans on Node 20 for the public repository.
 
+## Light themes
+
+The three themes in `themes/` are project-owned files, not third-party forks.
+Keep the filename stem as the stable ID (`wb-daylight`, `wb-linen`, `wb-mist`).
+Herdr 0.1.20 uses the stem as the displayed name and rejects extra display-name
+fields, so labels render title-cased as `Wb Daylight`, etc.
+
+When changing a theme:
+
+1. Edit only its `background`, `foreground`, `selection`, `cursor`, `ansi`, or
+   documented `colors` keys; every color must be `#rrggbb`.
+2. Update `tests/fixtures/themes/<id>.json` with the approved full payload, then
+   re-run `node maintenance/refresh-integrity.mjs` (or `npm run integrity`) so the
+   theme hash matches.
+3. Run `npm test` and `npm run check`; the theme tests cover the full approved
+   payload, structure, contrast, IDs, and lifecycle.
+4. Install into a temporary app home and open Settings → Look → Light before
+   changing the manifest or checksums in a release.
+5. Record user-visible changes in `CHANGELOG.md`.
+
+`theme.input` is a border/accent color, not an input fill. Do not raise its
+lightness to hide a field styling problem. Keep `selection` (terminal text
+selection) separate from `colors.selected` (UI selection); the published themes
+intentionally use different values after Phase 3.2. `tools/update.mjs` skips a
+theme edited after install unless `--force` is passed; this protects user
+customizations.
+
+Removing the theme that a layout currently selects is not a reliable native
+fallback in Herdr 0.1.20: the layout can render its dark theme while Appearance
+stays Light, and the stale ID survives restart. Switch to Paper before removing;
+reinstalling the file restores the look by hot reload. `uninstall` prints a
+warning but never rewrites the selection.
+
 ## Changing a mod intentionally
 
 1. Edit files under `mods/<name>/`.

@@ -8,7 +8,7 @@
 
 ## Local changes
 
-- None. The workbench copy matches the live install.
+- The Custom snooze dialog inputs and segmented track use the theme background as fill and `input` as a border.
 
 ## Redistribution
 

@@ -7,8 +7,8 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 
 ![herdr-workbench 布局](preview.png)
 
-> **状态：** v0.2.0 已正式公开发布。参见
-> [GitHub Release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.2.0)
+> **状态：** v0.3.0 新增可选的 Workbench 亮色主题集合。参见
+> [GitHub Release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.3.0)
 > 与[发布状态](#发布状态)。
 
 ## 核心能力
@@ -115,6 +115,8 @@ node tools/install.mjs --layout-name workbench --on-conflict rename
 --on-conflict MODE   abort（默认）或 rename
 --skip-keys          不添加 Layout 快捷键段
 --no-check           跳过 herdr-app check（不推荐）
+--themes-only        只安装亮色主题，不安装 Layout/Mod
+--no-themes          不安装亮色主题（会记录选择；之后 update 不会自动补装，可用 --themes-only 添加）；若已拥有已安装主题，完整安装会拒绝此参数
 --no-build            不构建可选 Branch PR helper
 --create-home        目录不存在时创建
 ```
@@ -130,6 +132,33 @@ node tools/uninstall.mjs --app-home "$tmp" --dry-run
 
 Branch PR helper 从随仓库分发的 Apache-2.0 Go 源码构建。缺少 Go 时安装继续并打印
 警告，只有 Branch PR 显示 helper 不可用，其他功能不受影响。
+
+## 亮色主题
+
+仓库提供三款可选亮色主题，安装器默认一并安装，也可单独安装：
+
+```sh
+node tools/install.mjs --themes-only --create-home
+```
+
+在 **Settings → Look → Theme → Light** 中选择 `Wb Daylight`（中性偏冷）、
+`Wb Linen`（暖纸色）或 `Wb Mist`（低彩度冷灰）。最终背景/Chrome/Surface/选中色分别为
+`#F7F9FC/#E6EBF3/#F0F4F9/#D8E7FA`、`#FAF8F4/#EAE6DF/#F2EEE7/#E8DDC7`、
+`#F5F8F8/#E3EBE9/#ECF2F0/#D4E7E3`。每个 Layout 独立保存亮色/暗色选择，不会自动切换，
+也不会覆盖用户主题。Herdr 0.1.20 用文件名作为显示名，因此稳定 ID `wb-daylight` 等显示为
+`Wb ...`；没有单独的显示名字段。主题文件支持热重载，应用重启后选择仍然保留。
+
+**卸载前先切换到其他主题。** Herdr 0.1.20 在当前亮色主题文件被删除时不一定回退到
+Paper；它可能继续保留失效 ID，并显示当前暗色主题，即使 Appearance 仍为 Light，重启后
+也一样。重新放回文件即可热重载恢复。卸载器会检测并警告当前选中的主题，但不会改写用户的
+亮/暗选择。
+
+升级/卸载会处理已记录的主题；安装后被用户编辑过的主题不会被覆盖或删除，除非使用
+`--force`。备份位于 `$XDG_STATE_HOME/herdr-workbench`。Gallery 原生流程只覆盖
+Layout、Mod 和快捷键；需要主题时请自行复制 `themes/wb-*.json`。
+
+OMP、pi、Codex、Claude Code 等终端应用保留自己的配色；Herdr 主题只改变外围
+chrome 和 Workbench 面板，不重绘这些 TUI 的 ANSI 颜色或背景。
 
 ## 可选依赖
 
@@ -186,12 +215,13 @@ node tools/uninstall.mjs
 
 ## 验证与兼容性
 
-**v0.2 声明支持：** Linux x86_64 + Herdr App 0.1.20。macOS、Windows/WSL、Wayland
-和其他 Herdr 版本均为**未验证**；它们不是首个公开版本的阻塞项，但不得宣传为支持。
+**v0.3 声明支持：** Linux x86_64 + Herdr App 0.1.20。macOS、Windows/WSL、其他
+Wayland 合成器以及 100%/150% 之外的缩放均为**未验证**；它们不是本次发布的阻塞项，
+但不得宣传为支持。
 
 本地实际证据：
 
-- `npm test`：25/25 通过（Gallery 原生流程、安装/卸载、缺少 Go、缺少 `gh` 的面板状态、语言回退、重写、哈希、解析器）。
+- `npm test`：47/47 通过（Gallery 原生流程、安装/卸载、缺少 Go、缺少 `gh` 的面板状态、语言回退、重写、哈希、解析器、主题结构/对比度/生命周期）。
 - `npm run check`：11 个 Mod、Layout、快捷键、完整性、许可证和声明全部通过。
 - `node maintenance/check-mods.mjs --rehearse`：真实 `herdr-app 0.1.20` 检查 11 个 Mod。
 - 临时 Herdr 配置中的隔离安装/卸载，包括已存在 Mod、Layout 和全局快捷键。
@@ -200,12 +230,14 @@ node tools/uninstall.mjs
   Files/PR/Health 正常显示，状态无错误，仅出现字体回退警告。
 - 不使用项目安装器的 Gallery 冲突安装流程。
 - 隔离 Xvfb 中的人工预览，使用合成仓库。
+- 隔离 Herdr Home 与 Xvfb 中的三款亮色主题：Settings 列出三款、GUI/CLI 切换、亮暗独立、
+  Linen 重启持久化、热重载、Paper/Graphite 回归均通过。截图不进入发布树。
 
 尚未端到端验证：GUI 启动时从 PATH 移除 Go（helper 未构建，缺失 Go 由安装/构建测试覆盖）、
 真实 PR 数据、macOS、Windows/WSL。兼容性表只把实际运行过的组合标为已验证。
 
-GitHub Actions 已配置测试、完整性、许可证、工作树和历史隐私扫描；因尚无远程仓库，
-CI 尚未实际运行。
+GitHub Actions 已配置测试、完整性、许可证、工作树和历史隐私扫描，配置文件位于
+`.github/workflows/ci.yml`。
 
 ## 仓库结构
 
@@ -232,12 +264,13 @@ docs/                           安全、兼容性、维护、回滚、隐私、
 
 ## 发布状态
 
-v0.2.0 是首个公开版本，仓库位于
+v0.3.0 是当前公开版本，仓库位于
 [`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench)。
+它保留 v0.2.0 的 Layout 和 11 个 Mod，并新增三款可选亮色主题。
 已通过 `herdr-layout` Topic 请求 Gallery 收录；Gallery 最多可能需要一小时展示，
 目前尚未独立确认。
 
-保留 `v0.1.0` 标签与历史。后续变更应发布新版本，不移动已发布的标签。
+保留 `v0.1.0`、`v0.2.0` 标签与历史。后续变更应发布新版本，不移动已发布的标签。
 
 ## 文档
 

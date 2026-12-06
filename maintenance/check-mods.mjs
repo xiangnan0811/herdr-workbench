@@ -10,12 +10,15 @@ import {
   VERSION,
   checkMods,
   copyTree,
+  fileHash,
   hashTree,
   loadManifest,
   makeTemp,
   readJson,
+  relativeLuminance,
   removeTree,
   run,
+  validateTheme,
 } from "../tools/lib/workbench.mjs";
 
 const args = process.argv.slice(2);
@@ -24,7 +27,7 @@ const updates = args.includes("--updates");
 const rehearse = args.includes("--rehearse");
 const failures = [];
 const warnings = [];
-const report = { version: VERSION, mods: [], layout: null, updates: null, rehearsal: null };
+const report = { version: VERSION, mods: [], themes: [], layout: null, updates: null, rehearsal: null };
 
 function fail(message) {
   failures.push(message);
@@ -70,6 +73,33 @@ for (const [name, spec] of Object.entries(manifest.mods)) {
   if (!entry.ok) fail(`${name}: ${entry.errors.join("; ")}`);
   else ok(`${name}: ${fileCount} files, integrity matches`);
   report.mods.push(entry);
+}
+
+// Light themes are plain Herdr theme files. Reject unknown fields: Herdr
+// 0.1.20 silently drops a theme whose JSON has an extra name/title key.
+const themeSpecs = Object.entries(manifest.themes ?? {});
+if (themeSpecs.length !== 3) fail(`expected 3 themes, found ${themeSpecs.length}`);
+for (const [id, spec] of themeSpecs) {
+  const entry = { id, ok: true, errors: [] };
+  const file = path.join(REPO_ROOT, spec.file ?? "");
+  if (!file.endsWith(`${id}.json`)) entry.errors.push(`file must be themes/${id}.json`);
+  if (!fs.existsSync(file)) entry.errors.push("theme file missing");
+  else {
+    const theme = readJson(file);
+    entry.errors.push(...validateTheme(theme));
+    if (theme && relativeLuminance(theme.background) !== null && relativeLuminance(theme.background) < 0.5)
+      entry.errors.push("background is not a light color");
+    const actual = { files: 1, sha256: fileHash(file) };
+    if (actual.sha256 !== spec.integrity?.sha256) entry.errors.push(`integrity mismatch (manifest ${spec.integrity?.sha256}, actual ${actual.sha256})`);
+    entry.sha256 = actual.sha256;
+  }
+  if (spec.appearance !== "light") entry.errors.push("appearance must be light");
+  if (!spec.license) entry.errors.push("license missing from manifest");
+  if (entry.errors.length) {
+    entry.ok = false;
+    fail(`theme:${id}: ${entry.errors.join("; ")}`);
+  } else ok(`theme:${id}: valid light theme, integrity matches`);
+  report.themes.push(entry);
 }
 
 // The layout must not reference unknown mods, and every mod must be installed

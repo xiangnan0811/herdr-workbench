@@ -3,6 +3,106 @@
 All notable changes to this project are documented here.
 The format follows Keep a Changelog; versions use Semantic Versioning.
 
+## [0.3.0] - 2026-12-06
+
+Light-theme support, lifecycle hardening, and final GUI validation.
+
+### Added
+
+- Three optional light themes: `themes/wb-daylight.json`,
+  `themes/wb-linen.json`, and `themes/wb-mist.json`, with theme entries and
+  integrity hashes in `maintenance/mods-manifest.json`.
+- `tests/themes.test.mjs` covering theme structure and IDs, contrast, avatar ink,
+  theme-only install idempotence, user-theme collision/rename, edited-theme
+  protection, and normal-install/update integration.
+- Final Phase 3.2 palette values in all three themes: Daylight
+  `#F7F9FC/#E6EBF3/#F0F4F9/#D8E7FA` (background/chrome/surface/selected), Linen
+  `#FAF8F4/#EAE6DF/#F2EEE7/#E8DDC7`, Mist `#F5F8F8/#E3EBE9/#ECF2F0/#D4E7E3`.
+  All other theme fields, including `selection`, `raised`, `border`, `canvas`,
+  `popover`, `hover`, `input`, ANSI, and status colors, are unchanged.
+- `tools/install.mjs --themes-only` and `--no-themes`; theme-only installs merge
+  into an existing full workbench state without changing layout, mods, settings,
+  or the selected theme.
+- Theme support in `update` (add/update/adopt/restore/skip-edited) and
+  `uninstall` (remove recorded themes, keep edited themes unless `--force`), with
+  backups under the existing state directory and a warning before removing a
+  currently selected theme.
+- README and compatibility guidance for installing, switching, customizing,
+  updating, and removing themes, and for third-party TUI color boundaries.
+
+### Changed
+
+- Text inputs in Better Files, Branch PR, and the t3-inbox snooze dialog now use
+  the theme background as their fill and the theme `input` color as a border,
+  instead of using `input` as a fill.
+- Theme `input` values are calibrated for the border role: Daylight `#768599`,
+  Linen `#8B7A6A`, Mist `#6F8481`.
+- Space avatars choose black or white text by relative luminance instead of
+  always using white.
+- `maintenance/refresh-integrity.mjs` now refreshes theme hashes, and
+  `maintenance/check-mods.mjs` validates theme structure, IDs, appearance, and
+  integrity.
+
+### Fixed
+
+- Light-theme input placeholders and typed text were washed out by a blurred
+  `theme.input` fill; the fields now have readable text and a >=3:1 boundary
+  against background/surface.
+- Low-contrast white avatar letters on bright space colors.
+- Settings listed truncated theme labels. IDs stay stable lowercase; Herdr 0.1.20
+  has no separate display-name field, so labels render title-cased as `Wb ...`.
+- `--on-conflict rename` no longer overwrites an unrelated existing
+  `<theme>-workbench.json`; rename candidates include files already on disk.
+- A skipped edited mod or layout keeps its old integrity hash after `update`, so a
+  later `uninstall` still protects the user's edits.
+- `uninstall` forgets recorded mods, themes, layouts, and key sections whose files
+  are already gone, so they no longer block a reinstall.
+- A byte-identical existing theme is adopted only as user-owned state; `uninstall`
+  keeps it unless `--force` is used.
+- `uninstall` now warns for both per-appearance and layout-fixed selected themes,
+  backs up renamed themes under their real filenames, and aborts on corrupt
+  `keys.json` instead of dropping the state record.
+- A full install with `--no-themes` no longer claims "no themes" while retaining
+  ownership of themes previously installed by `--themes-only`; it is refused
+  until those themes are uninstalled.
+
+### Verification
+
+- `npm test`: 47/47 passing, including the approved full-payload palette
+  regression, selected/fixed-theme removal warnings, corrupt-keys protection,
+  `--no-themes` ownership refusal, and themes-only → full-install transition.
+- `npm run check`: layout, keys, 11 mods, 3 themes, manifest, licenses, and
+  integrity pass.
+- Isolated Herdr App 0.1.20 GUI on Xvfb: all three themes appeared under Settings
+  → Light; GUI and `app.theme` switching worked; light/dark choices were
+  independent; Linen persisted across restart; a live theme edit hot-reloaded and
+  was restored; Paper and Graphite regressed cleanly. The final palette was also
+  captured in an isolated Wayland window on a physical 4K display at 150% scale.
+- Native fallback probe: after deleting the selected light theme at runtime,
+  Herdr rendered the selected dark theme while Appearance remained Light and the
+  stale ID survived restart; reinstalling the file restored the theme by hot
+  reload. The uninstaller warns, and users are told to switch themes first.
+- Real `herdr-app shot` screenshots covered ANSI 16, TrueColor, CJK text,
+  selection, cursor, normal/secondary text, Files, Changes/diff, PR/CI mock,
+  Health, Graph, agent working/blocked/done/idle rows, and the three inputs.
+- Theme-only install was idempotent, kept an edited theme, and reported the
+  edited file as kept by uninstall dry-run.
+
+### Known limitations
+
+- Most GUI evidence is from Xvfb at 1280×820/1600×941; one final isolated
+  Wayland window at 4K/150% was also checked. macOS, Windows, and other display
+  scales are not validated.
+- PR/CI evidence uses a synthetic helper and fake `gh`; live GitHub data was not
+  exercised, and the fake did not apply the PR search query.
+- Herdr 0.1.20 rejects separate display-name fields; `Wb Daylight` is the rendered
+  label for `wb-daylight`.
+- The fixed dark `workbench-tabs` preview thumbnail is intentionally unchanged.
+- OMP and pi use dark themes here; Claude Code uses `auto`; Codex has a separate
+  light desktop chrome theme. Their TUIs are not recolored by Workbench themes.
+
+[0.3.0]: https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.3.0
+
 ## [0.2.0] - 2026-12-05
 
 First public release, published at

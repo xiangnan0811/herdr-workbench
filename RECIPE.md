@@ -10,7 +10,7 @@ A three-column Herdr workspace for parallel agent work: spaces and an agent inbo
 - **Center:** a 46 px `workbench-tabs` bar above the active terminal. The bar shows terminal tabs, a close button per tab, a new-tab button, and the Engineering buttons **Files**, **Changes**, **PR**, **Health**, **Graph**, and **Hide**. The terminal uses the native `sheet-pane` header and the active tab follows the Space.
 - **Right stack:** 368 px wide (resizable 280–900 px), hidden by default. It contains `better-files`, `better-changes`, `branch-pr`, and `repository-health` in one stack. Selecting **Files**, **Changes**, **PR**, or **Health** reveals the stack and selects that panel; **Hide** hides it.
 - **Floating:** `better-alerts` sits at the bottom-right edge and shows bounded desktop notifications without taking a pane.
-- **Chrome:** no title bar, 4 px pane gaps, 11 px rounded sheet/panel corners, 8 px side margins, and a 6×18 px terminal padding. The look is the light default Herdr theme, not a custom theme.
+- **Chrome:** no title bar, 4 px pane gaps, 11 px rounded sheet/panel corners, 8 px side margins, and a 6×18 px terminal padding. The look follows the selected Herdr theme (Paper or the user's choice by default); the optional bundled themes are in `themes/`.
 
 ## How it behaves
 
@@ -90,7 +90,7 @@ Merge those bindings into `~/.config/herdr-app/keys.json` under `layout:workbenc
 
 Programs used at runtime: `git` for Changes, Health, Graph, and sidebar branch labels; optional `gh` through the Branch PR helper; `notify-send` on Linux (or `osascript`/`open` on macOS) for alerts; optional OMP only for title parsing. The helper is built from the vendored Apache-2.0 Go source when Go is available. No font binary is bundled.
 
-**Native Gallery install:** an agent can rebuild this from an empty folder by reading this recipe and copying the files: `layouts/workbench.json` to `layouts/`, every folder under `mods/` to `mods/`, and merging `keys.json`. It must rename a colliding layout file or mod folder and update the layout's `mod` values, the mod's own asset/command paths, and key command prefixes. The project installer is an optional convenience, not a requirement.
+**Native Gallery install:** an agent can rebuild this from an empty folder by reading this recipe and copying the files: `layouts/workbench.json` to `layouts/`, every folder under `mods/` to `mods/`, and merging `keys.json`. The project installer also copies the optional `themes/wb-*.json`; a Gallery install may copy them into `themes/` separately, but they are not required for the layout. It must rename a colliding layout file or mod folder and update the layout's `mod` values, the mod's own asset/command paths, and key command prefixes. The project installer is an optional convenience, not a requirement.
 
 ## Watch out
 

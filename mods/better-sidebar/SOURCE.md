@@ -10,6 +10,7 @@
 
 - `views/spaces.js` adds same-name space disambiguation using folder/branch suffix and tooltip.
 - The home-directory shortening regex is `/home/`-aware instead of relying on a single hard-coded path.
+- Space avatars choose black or white text from the fill’s relative luminance (`views/ink.js`).
 
 ## Redistribution
 

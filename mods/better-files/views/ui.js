@@ -207,8 +207,8 @@ export function TextField({ id, state, height = 28 }) {
     .px(10)
     .rounded(8)
     .border_1()
-    .border_color(t.border)
-    .bg(t.input)
+    .border_color(t.input)
+    .bg(t.background)
     .text_size(TEXT.small)
     .text_color(t.foreground);
 }
@@ -223,8 +223,8 @@ export function TextBox({ id, state, label, height = 96 }) {
     .py(7)
     .rounded(8)
     .border_1()
-    .border_color(t.border)
-    .bg(t.input)
+    .border_color(t.input)
+    .bg(t.background)
     .text_size(TEXT.small)
     .text_color(t.foreground)
     .accessibility_label(label);

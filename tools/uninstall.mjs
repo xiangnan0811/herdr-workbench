@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  fileHash,
   hashTree,
   readJson,
   removeTree,
@@ -46,11 +47,17 @@ if (state.appHome && path.resolve(state.appHome) !== appHome) {
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const backupDir = path.join(stateDir(), "backups", `${stamp}-uninstall-${state.workbenchVersion}`);
 const skipped = [];
+const skippedThemes = [];
 const removedMods = [];
+const removedThemes = [];
+const missing = [];
 const plan = [];
 
-for (const [name, entry] of Object.entries(state.mods)) {
-  if (!fs.existsSync(entry.path)) continue;
+for (const [name, entry] of Object.entries(state.mods ?? {})) {
+  if (!fs.existsSync(entry.path)) {
+    missing.push(`mods:${name}`);
+    continue;
+  }
   const current = hashTree(entry.path);
   const edited = current.sha256 !== entry.integrity?.sha256;
   if (edited && !force) {
@@ -62,7 +69,28 @@ for (const [name, entry] of Object.entries(state.mods)) {
   removedMods.push({ name, entry });
 }
 
+for (const [id, entry] of Object.entries(state.themes ?? {})) {
+  if (!fs.existsSync(entry.path)) {
+    missing.push(`theme:${id}`);
+    continue;
+  }
+  const edited = fileHash(entry.path) !== entry.integrity?.sha256;
+  if (entry.adopted && !force) {
+    skippedThemes.push({ id, reason: "adopted from an existing user theme" });
+    plan.push(`keep   theme:${id} (adopted from an existing user theme; use --force to remove)`);
+    continue;
+  }
+  if (edited && !force) {
+    skippedThemes.push({ id, reason: "edited after install" });
+    plan.push(`keep   theme:${id} (edited after install; use --force to remove)`);
+    continue;
+  }
+  plan.push(`remove theme:${id} -> ${entry.path}`);
+  removedThemes.push({ id, entry });
+}
+
 let removeLayout = false;
+if (state.layoutFile && !fs.existsSync(state.layoutFile)) missing.push(`layout:${state.layout}`);
 if (state.layoutFile && fs.existsSync(state.layoutFile)) {
   const currentHash = hashTree(path.dirname(state.layoutFile)).perFile[path.basename(state.layoutFile)];
   const edited = state.layoutHash && currentHash !== state.layoutHash;
@@ -76,7 +104,15 @@ if (state.layoutFile && fs.existsSync(state.layoutFile)) {
 }
 
 const keysFile = path.join(appHome, "keys.json");
-const keys = readJson(keysFile);
+let keys;
+if (state.keysSection && state.keysEntry && fs.existsSync(keysFile)) {
+  try {
+    keys = JSON.parse(fs.readFileSync(keysFile, "utf8"));
+  } catch {
+    throw new Error(`keys.json is not valid JSON: ${keysFile}`);
+  }
+}
+if (state.keysEntry && !keys?.[state.keysSection]) missing.push(`keys:${state.keysSection}`);
 let removeKeys = false;
 if (state.keysSection && state.keysEntry && keys?.[state.keysSection]) {
   const same = JSON.stringify(keys[state.keysSection]) === JSON.stringify(state.keysEntry);
@@ -89,14 +125,55 @@ if (state.keysSection && state.keysEntry && keys?.[state.keysSection]) {
   }
 }
 
+const removedThemeIds = new Set(removedThemes.map(({ id, entry }) => entry.installedAs ?? id));
+function addThemeSelection(out, removedIds, where, selection) {
+  if (typeof selection === "string") {
+    if (removedIds.has(selection)) out.push({ file: where, half: "fixed", id: selection });
+    return;
+  }
+  for (const half of ["light", "dark"]) {
+    if (removedIds.has(selection?.[half])) out.push({ file: where, half, id: selection[half] });
+  }
+}
+
+const selectedRemoved = [];
+const layoutStateDir = path.join(appHome, "layouts", ".state");
+if (removedThemeIds.size && fs.existsSync(layoutStateDir)) {
+  for (const name of fs.readdirSync(layoutStateDir).filter((n) => n.endsWith(".json"))) {
+    const layoutState = readJson(path.join(layoutStateDir, name));
+    for (const half of ["light", "dark"]) {
+      if (removedThemeIds.has(layoutState?.theme?.[half])) {
+        selectedRemoved.push({ file: `layouts/.state/${name}`, half, id: layoutState.theme[half] });
+      }
+    }
+  }
+}
+if (removedThemeIds.size) {
+  const layoutsDir = path.join(appHome, "layouts");
+  if (fs.existsSync(layoutsDir)) {
+    for (const name of fs.readdirSync(layoutsDir).filter((n) => n.endsWith(".json"))) {
+      const layout = readJson(path.join(layoutsDir, name));
+      addThemeSelection(selectedRemoved, removedThemeIds, `layouts/${name}`, layout?.theme);
+    }
+  }
+}
+const settingsFile = path.join(appHome, "settings.json");
+if (removedThemeIds.size && fs.existsSync(settingsFile)) {
+  addThemeSelection(selectedRemoved, removedThemeIds, "settings.json", readJson(settingsFile)?.theme);
+}
+
 console.log(plan.join("\n") || "nothing to remove");
+for (const { file, half, id } of selectedRemoved) {
+  console.log(`warning: theme:${id} is ${half === "fixed" ? `the fixed theme of ${file}` : `selected as the ${half} theme in ${file}`}.`);
+  console.log("         Herdr 0.1.20 does not reliably fall back to Paper; switch to another theme before uninstalling.");
+}
 if (dryRun) {
   console.log("\nDry run: nothing was removed.");
   process.exit(0);
 }
-if (!removedMods.length && !removeLayout && !removeKeys) {
+if (!removedMods.length && !removedThemes.length && !removeLayout && !removeKeys && !missing.length) {
   console.log("\nNothing was safe to remove. Use --force only if you mean to discard local edits.");
-  process.exit(skipped.length ? 1 : 0);
+  process.exit(skipped.length || skippedThemes.length ? 1 : 0);
 }
 
 if (backup) {
@@ -104,24 +181,59 @@ if (backup) {
   for (const { name, entry } of removedMods) {
     fs.cpSync(entry.path, path.join(backupDir, "mods", name), { recursive: true });
   }
+  fs.mkdirSync(path.join(backupDir, "themes"), { recursive: true });
+  for (const { entry } of removedThemes) {
+    fs.copyFileSync(entry.path, path.join(backupDir, "themes", path.basename(entry.path)));
+  }
   if (removeLayout) fs.copyFileSync(state.layoutFile, path.join(backupDir, `layout-${state.layout}.json`));
   writeJson(path.join(backupDir, "state.json"), state);
   console.log(`\nBackup: ${backupDir}`);
 }
 
 for (const { entry } of removedMods) removeTree(entry.path);
+for (const { entry } of removedThemes) fs.rmSync(entry.path, { force: true });
 if (removeLayout) fs.rmSync(state.layoutFile, { force: true });
 if (removeKeys) {
   delete keys[state.keysSection];
   writeJson(keysFile, keys);
 }
 
-if (skipped.length) {
-  const remaining = { ...state, mods: {} };
-  for (const { name } of skipped) if (state.mods[name]) remaining.mods[name] = state.mods[name];
+const remaining = {
+  ...state,
+  mods: { ...(state.mods ?? {}) },
+  themes: { ...(state.themes ?? {}) },
+};
+for (const [name, entry] of Object.entries(remaining.mods)) {
+  if (!fs.existsSync(entry.path)) delete remaining.mods[name];
+}
+for (const [id, entry] of Object.entries(remaining.themes)) {
+  if (!fs.existsSync(entry.path)) delete remaining.themes[id];
+}
+if (removeLayout || (remaining.layoutFile && !fs.existsSync(remaining.layoutFile))) {
+  remaining.layout = null;
+  remaining.layoutFile = null;
+  remaining.layoutHash = null;
+}
+if (removeKeys || (remaining.keysSection && (!remaining.keysEntry || !keys?.[remaining.keysSection]))) {
+  remaining.keysSection = null;
+  remaining.keysEntry = null;
+}
+const hasRemaining = Boolean(
+  Object.keys(remaining.mods).length ||
+  Object.keys(remaining.themes).length ||
+  remaining.layoutFile ||
+  remaining.keysSection,
+);
+
+if (skipped.length || skippedThemes.length) {
   writeJson(stateFile, remaining);
-  console.log(`Kept ${skipped.length} edited item(s); state remains at ${stateFile}`);
+  console.log(`Kept ${skipped.length + skippedThemes.length} edited item(s); state remains at ${stateFile}`);
   process.exit(1);
 }
-fs.rmSync(stateFile, { force: true });
-console.log("Uninstalled. Herdr settings and unrelated mods/layouts/keys were not touched.");
+if (hasRemaining) {
+  writeJson(stateFile, remaining);
+  console.log(`Removed installed items; state remains at ${stateFile}`);
+} else {
+  fs.rmSync(stateFile, { force: true });
+  console.log("Uninstalled. Herdr settings and unrelated mods/layouts/keys/themes were not touched.");
+}

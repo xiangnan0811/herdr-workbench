@@ -10,6 +10,8 @@ release requires explicit approval from the repository owner.
 - Branch: `main`; full history is preserved.
 - `v0.1.0` points to `2b2cd64`; do not rewrite, move, or drop it.
 - `v0.2.0` is the first public release; the tag points to the release commit.
+- `v0.3.0` adds the Workbench light theme collection; the tag points to the
+  release commit.
 - Required Gallery topic: `herdr-layout`.
 - Do not add `herdr-mod` or publish Repository Health separately in this release.
 
@@ -41,12 +43,13 @@ For a future version, only after the checklist:
 ```sh
 git status --short
 git add -A
-git commit -m "Release herdr-workbench v0.2.0 public candidate"
-git tag -a v0.2.0 -m "herdr-workbench v0.2.0"
-git show --stat --oneline v0.2.0
+git commit -m "Release herdr-workbench v0.3.0"
+git tag -a v0.3.0 -m "herdr-workbench v0.3.0"
+git show --stat --oneline v0.3.0
 ```
 
-The v0.2.0 release used this flow with explicit owner approval. The historic
+The v0.2.0 release used this flow with explicit owner approval; the v0.3.0
+release follows the same flow. The historic
 `v0.1.0` tag was recreated once before publication to remove a private email
 from its annotated-tag metadata; the commit it points to was not changed.
 
@@ -66,9 +69,9 @@ git push -u origin main
 git push origin v0.1.0
 
 # 3. Push the candidate tag and create the GitHub Release.
-git push origin v0.2.0
-gh release create v0.2.0 \
-  --title "herdr-workbench v0.2.0" \
+git push origin v0.3.0
+gh release create v0.3.0 \
+  --title "herdr-workbench v0.3.0" \
   --notes-file RELEASE_NOTES.md
 
 # 4. Add the Gallery topic. The Gallery discovers herdr-layout repositories.
@@ -83,7 +86,7 @@ Verify after publishing:
 
 ```sh
 gh repo view <owner>/herdr-workbench --json url,repositoryTopics
-gh release view v0.2.0
+gh release view v0.3.0
 ```
 
 The Gallery can take up to an hour to list the repository. A Gallery listing is

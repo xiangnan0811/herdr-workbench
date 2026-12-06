@@ -10,6 +10,7 @@
 
 - `main.js` context key includes all pane branches, with a 1.5s poll, 250ms ask, and 5s Git HEAD probe.
 - The prebuilt `bin/herdr-pr` from the live install is not vendored. The Apache-2.0 Go helper source is in `third_party/munza-herdr-mods/branch-pr-helper/` and is built by the installer when Go is available.
+- The PR search input uses the theme background as fill and `input` as a border.
 
 ## Redistribution
 
