@@ -77,7 +77,7 @@ audited.
   received the SGR press/release events; damaged and 17 MiB files produced clear
   Chinese error overlays; 20 rapid open/close cycles raised RSS by ~128 KiB and
   left a 48 KiB cache. The final release was exercised at 100%; the immediately
-  preceding patch build (58f4, same layout and hit-test code) also opened the
+  earlier patch build (4aade, same layout and hit-test code) also opened the
   correct A image at simulated 150% (`GPUI_X11_SCALE_FACTOR=1.5`, separate Xvfb).
   Earlier runs also covered scrolled history, a partially
   visible image, pane/window resize, text dragging, Ctrl+click file mode, and
