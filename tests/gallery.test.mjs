@@ -39,10 +39,10 @@ test("RECIPE follows the official six-part Gallery order", () => {
   ]);
 });
 
-test("manifest, package, layout and notices agree on v0.3", () => {
+test("manifest, package, layout and notices agree on v0.4", () => {
   const manifest = json("maintenance/mods-manifest.json");
   const pkg = json("package.json");
-  assert.equal(pkg.version, "0.3.0");
+  assert.equal(pkg.version, "0.4.0");
   assert.equal(manifest.workbench.version, pkg.version);
   assert.equal(manifest.layout.keys, "keys.json");
   assert.equal(manifest.mods["workbench-tabs"].license, "Apache-2.0");

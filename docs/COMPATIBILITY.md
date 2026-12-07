@@ -2,7 +2,7 @@
 
 ## Validation matrix
 
-Version 0.3.0 was built and tested on 2026-12-05/06. Only the rows marked
+Version 0.4.0 was built and tested on 2026-12-06/07. Only the rows marked
 **Validated** are supported claims.
 
 | Item | Value | Status |

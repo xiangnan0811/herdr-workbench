@@ -7,8 +7,9 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 
 ![herdr-workbench 布局](preview.png)
 
-> **状态：** v0.3.0 新增可选的 Workbench 亮色主题集合。参见
-> [GitHub Release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.3.0)
+> **状态：** v0.4.0 新增 Image Preview：直接双击终端 Kitty 图片，或从 Files、
+> Ctrl+单击图片路径打开。参见
+> [GitHub Release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.0)
 > 与[发布状态](#发布状态)。
 
 ## 核心能力
@@ -219,7 +220,7 @@ node tools/uninstall.mjs
 
 ## 验证与兼容性
 
-**v0.3 声明支持：** Linux x86_64 + Herdr App 0.1.20。macOS、Windows/WSL、其他
+**v0.4 声明支持：** Linux x86_64 + Herdr App 0.1.20。macOS、Windows/WSL、其他
 Wayland 合成器以及 100%/150% 之外的缩放均为**未验证**；它们不是本次发布的阻塞项，
 但不得宣传为支持。
 
@@ -268,10 +269,12 @@ docs/                           安全、兼容性、维护、回滚、隐私、
 
 ## 发布状态
 
-v0.3.0 是当前公开版本，仓库位于
+v0.4.0 是当前公开版本，仓库位于
 [`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench)。
-它保留 v0.2.0 的 Layout，现含 11 个已发布 Mod；Image Preview 是本分支新增、
-尚未发布的第 12 个 Mod。另有三款可选亮色主题。
+它保留 v0.2.0 的 Layout、v0.3.0 的三款可选亮色主题，并将 Image Preview 作为
+第 12 个 Mod 发布。直接双击终端图片需要 [`docs/IMAGE-PREVIEW.md`](docs/IMAGE-PREVIEW.md)
+中的可选原生补丁；正式版 0.1.20 可安全加载，但该手势不可用。与官方版并存的
+独立补丁版见 [`docs/LOCAL-TRIAL.md`](docs/LOCAL-TRIAL.md)。
 已通过 `herdr-layout` Topic 请求 Gallery 收录；Gallery 最多可能需要一小时展示，
 目前尚未独立确认。
 

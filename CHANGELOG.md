@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format follows Keep a Changelog; versions use Semantic Versioning.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-07
 
 Image Preview, with a minimal Herdr native API patch for direct terminal-image
 double-click.
@@ -162,6 +162,7 @@ Light-theme support, lifecycle hardening, and final GUI validation.
 - OMP and pi use dark themes here; Claude Code uses `auto`; Codex has a separate
   light desktop chrome theme. Their TUIs are not recolored by Workbench themes.
 
+[0.4.0]: https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.0
 [0.3.0]: https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.3.0
 
 ## [0.2.0] - 2026-12-05

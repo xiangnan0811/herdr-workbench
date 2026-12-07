@@ -72,7 +72,7 @@ real project, user, or host data. Re-review it if replaced.
 If a secret was ever committed, removing it from the working tree is not enough.
 Rewrite history before publishing, rotate the credential, and re-run the history
 scan. The v0.1.0 baseline and its history must be scanned before the first public
-push; the v0.3 candidate is scanned again after its commit.
+push; the v0.4 candidate is scanned again after its commit.
 
 ## Runtime data
 

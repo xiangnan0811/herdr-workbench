@@ -7,8 +7,9 @@ non-destructive install, update, and removal tooling.
 
 ![herdr-workbench layout](preview.png)
 
-> **Status:** v0.3.0 adds the optional Workbench light theme collection. See the
-> [GitHub release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.3.0)
+> **Status:** v0.4.0 adds Image Preview: double-click a terminal's Kitty image,
+> or open an image path from Files or Ctrl+click. See the
+> [GitHub release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.0)
 > and [Release status](#release-status).
 
 ## Why use it
@@ -280,7 +281,7 @@ recovery and conflict handling.
 
 ## Verification and compatibility
 
-**Declared support for v0.3:** Linux x86_64 with Herdr App 0.1.20. macOS,
+**Declared support for v0.4:** Linux x86_64 with Herdr App 0.1.20. macOS,
 Windows/WSL, other Wayland compositors, and display scales other than 100%/150%
 are **unverified** and are not release blockers for this release, but must not
 be described as supported.
@@ -352,13 +353,14 @@ project is a behavioral reference only; no code from it is included.
 
 ## Release status
 
-v0.3.0 is the current public release at
+v0.4.0 is the current public release at
 [`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench).
-It keeps the v0.2.0 layout and mods, and adds three optional light themes.
-Image Preview is an unreleased addition on this branch; see
-[`docs/IMAGE-PREVIEW.md`](docs/IMAGE-PREVIEW.md) for its native API requirement.
-For the separately named patched build that can be used beside the official
-app, see [`docs/LOCAL-TRIAL.md`](docs/LOCAL-TRIAL.md).
+It keeps the v0.2.0 layout and mods, adds the three optional light themes from
+v0.3.0, and ships Image Preview as the twelfth mod. Direct terminal-image
+double-click needs the opt-in native API patch in
+[`docs/IMAGE-PREVIEW.md`](docs/IMAGE-PREVIEW.md); stock 0.1.20 starts safely but
+the gesture is unavailable. For the separately named patched build that can be
+used beside the official app, see [`docs/LOCAL-TRIAL.md`](docs/LOCAL-TRIAL.md).
 The `herdr-layout` topic requests Gallery listing; the Gallery may take up to an
 hour to show it and has not been independently confirmed yet.
 
