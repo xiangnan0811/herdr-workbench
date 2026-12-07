@@ -89,8 +89,9 @@ fixtures only.
   `run-<salt>/` folder whose `owner` file holds an OS lock; a second run never
   deletes a locked run's files. Normal quit removes the run folder, and startup
   removes an unlocked folder after a 1 min creation grace, so a crash does not
-  leave copies behind. Terminal copies inside a run expire after 15 min; file
-  copies after one hour or earlier when the 128 MiB per-run target needs room.
+  leave copies behind. All copies inside a run expire after 15 min or earlier
+  when the 128 MiB per-run target needs room; a normal quit removes them before
+  that. A legacy root-level file copy from an older build is kept for one hour.
   Another live run is counted but never evicted; each run trims only its own
   copies, so two open instances can temporarily hold more than one target.
   Writes use a 3 s in-flight grace, the folder is 0700, copies are 0600, and an

@@ -29,8 +29,8 @@ double-click.
 - Private, multi-instance-safe preview cache: each app run holds an OS lock in
   its own `data/image-preview/run-<salt>/` folder, so another live instance's
   copies are never swept; unlocked crash leftovers are removed at startup. The
-  cache is 0700/0600 on Unix, terminal copies expire after 15 min, file copies
-  after 1 hour, with a 128 MiB per-run target and header validation. Another
+  cache is 0700/0600 on Unix, run copies expire after 15 min, with a 128 MiB
+  per-run target and header validation; a normal quit removes them. Another
   live run is counted but never swept; each run trims only its own copies.
 - Terminal-image encodes reserve a shared 256 MiB budget; when full, a new
   preview reports a retry message instead of allocating another full copy. An

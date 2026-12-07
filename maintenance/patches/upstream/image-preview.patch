@@ -62,7 +62,7 @@ index f2fe5cf..6779484 100644
    /** With `key`: the window also reopens on the next start (and when its layout shows again),
     *  until it's closed. Only the window comes back: a mod keeps its own state (`shared`). */
 diff --git a/defaults/AGENTS.md b/defaults/AGENTS.md
-index 9db5374..6cd24d1 100644
+index 9db5374..60f92ba 100644
 --- a/defaults/AGENTS.md
 +++ b/defaults/AGENTS.md
 @@ -340,6 +340,10 @@ Properties any node can have:
@@ -91,8 +91,20 @@ index 9db5374..6cd24d1 100644
    For composition navigation: `run("pane.focus", {terminal: nextAddress})`.
    Terminal copy/paste and implicit right-click routing follow the focused block.
  - Floating: `placement()` (null unless this copy floats).
+@@ -1435,8 +1447,9 @@ All of it is in `herdr.d.ts`. In short:
+   under dialogs; a press the mod doesn't stop drags it (stop it on your
+   controls, like a title bar's buttons), it stays where dropped, and the one
+   pressed last is on top. Sized by content unless `width`/`height`; at `at`
+-  or centered. `key: "name"` remembers its spot (opening that key again
+-  replaces it); `keep: true` with a key reopens it on the next start. A
++  or centered. A dialog or window can use `key: "name"` so opening that key
++  again replaces it; a window also remembers its spot. `keep: true` with a
++  window key reopens it on the next start. A
+   layout switch closes windows; kept ones come back with their layout.
+   A window can hold a layout, terminals too: a terminal keeps its presses
+   (selecting text), so give it a mod block to drag by, a title bar:
 diff --git a/defaults/herdr.d.ts b/defaults/herdr.d.ts
-index f2fe5cf..5bdd15f 100644
+index f2fe5cf..6779484 100644
 --- a/defaults/herdr.d.ts
 +++ b/defaults/herdr.d.ts
 @@ -31,6 +31,34 @@ export function readTextFile(path: string, options?: { on?: string | null }): Pr
@@ -130,6 +142,17 @@ index f2fe5cf..5bdd15f 100644
  /** The agents people can start from a menu (entries with `run` in programs.json), most picked
   *  first, and whether each is installed: asked of the shell agents start in (on another machine,
   *  `on`, its login/interactive shell when supported), at most once a minute per machine.
+@@ -457,8 +485,8 @@ export interface OverlaySpec {
+   modal?: boolean;
+   /** "none": no border, rounded corners, shadow or background around it; the mod draws its own. */
+   frame?: "none";
+-  /** A window's name: it remembers where it was dropped and opens there next time; opening the
+-   *  same key again replaces the open one, in its place. */
++  /** A reusable name: opening the same key again replaces the open overlay. A window also
++   *  remembers where it was dropped and opens there next time. */
+   key?: string;
+   /** With `key`: the window also reopens on the next start (and when its layout shows again),
+    *  until it's closed. Only the window comes back: a mod keeps its own state (`shared`). */
 diff --git a/src/SKILL.md b/src/SKILL.md
 index 8f7b5c2..290ba85 100644
 --- a/src/SKILL.md

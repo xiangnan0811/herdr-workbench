@@ -53,8 +53,8 @@ hit test, not another image decoder.
 
    Copies are per-run and identity-named under `data/image-preview/run-<salt>/`,
    written through a unique temp file, and pruned to a 128 MiB per-run target
-   (terminal copies after 15 min, file copies after 1 hour, with a 3 s in-flight
-   grace). An OS lock on each run's `owner` file protects another live instance's
+   (all run copies after 15 min, with a 3 s in-flight grace; a normal quit
+   removes the run folder). An OS lock on each run's `owner` file protects another live instance's
    copies; startup removes only unlocked crash leftovers. Each run trims only
    its own copies, so two live runs can temporarily exceed one 128 MiB target.
    At most 256 MiB of decoded terminal bitmaps can be in encode at once; the

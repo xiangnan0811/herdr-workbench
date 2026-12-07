@@ -8,7 +8,7 @@ Version 0.3.0 was built and tested on 2026-12-05/06. Only the rows marked
 | Item | Value | Status |
 | --- | --- | --- |
 | Herdr App | 0.1.20 | Validated: live checks, isolated preview, staged install, real `herdr-app check` |
-| Herdr App + Image Preview native patch | 0.1.20 base `4db83ff`, patch head `15b13aa`, separate worktree | Validated: release build, isolated GUI, `cargo check`, full 717-passed native suite (2 ignored), patch checker |
+| Herdr App + Image Preview native patch | 0.1.20 base `4db83ff`, patch head `b04e223`, separate worktree | Validated: release build, isolated GUI, `cargo check`, full 717-passed native suite (2 ignored), patch checker |
 | Image Preview on stock 0.1.20 | no native image API | Validated safe start and layout load with the mod present; direct terminal-image double-click unavailable by design |
 | OS | Linux x86_64 | Validated |
 | Display | X11 / Xvfb `:98` for the preview | Validated for screenshot capture only |
@@ -106,8 +106,10 @@ audited.
   Mod API do not exist there; only safe degradation was exercised. File-mode
   preview also needs the native `imageFile` host call, so it is unavailable on
   stock builds.
-- Post-review overlay id/drag-guard changes were covered by model tests and a
-  source review but not re-run through the GUI after the final app shutdown.
+- The final dialog-key and per-run file-copy changes were exercised in the GUI
+  with a file preview and cache inspection. Terminal direct double-click was
+  exercised on the preceding native build (6326), whose terminal path is
+  unchanged by the dialog-key fix.
 - Full OMP/Codex/Claude Code TUI palettes. Their local configs were inspected
   read-only and a real pi screen was reused from phase 1; OMP and pi are set to
   dark themes, Claude Code is `auto`, and Codex has a separate light desktop
