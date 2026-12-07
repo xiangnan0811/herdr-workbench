@@ -31,6 +31,41 @@ export function fileHash(file) {
   return sha256(fs.readFileSync(file));
 }
 
+export function entryExists(target) {
+  try {
+    fs.lstatSync(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isRegularFile(target) {
+  try {
+    return fs.lstatSync(target).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function isRealDirectory(target) {
+  try {
+    return fs.lstatSync(target).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+export function copyEntry(src, dest) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const st = fs.lstatSync(src);
+  if (st.isSymbolicLink()) {
+    fs.symlinkSync(fs.readlinkSync(src), dest);
+  } else {
+    fs.cpSync(src, dest, { recursive: true, verbatimSymlinks: true });
+  }
+}
+
 export function walkFiles(dir, rel = "") {
   const out = [];
   if (!fs.existsSync(dir)) return out;
@@ -46,7 +81,9 @@ export function walkFiles(dir, rel = "") {
 
 /** Hash a mod tree the same way maintenance/check-mods.mjs does. */
 export function hashTree(dir) {
-  const files = walkFiles(dir).sort().filter((rel) => !GENERATED_FILES.has(path.basename(rel)));
+  const files = walkFiles(dir)
+    .sort()
+    .filter((rel) => !GENERATED_FILES.has(path.basename(rel)) && !rel.startsWith(".cache/") && !rel.includes("/.cache/"));
   const digest = crypto.createHash("sha256");
   const perFile = {};
   for (const rel of files) {
@@ -63,6 +100,40 @@ export function copyTree(src, dest) {
     const target = path.join(dest, rel);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(src, rel), target);
+  }
+}
+
+export function deepMerge(base, override) {
+  const out = { ...base };
+  for (const [key, value] of Object.entries(override ?? {})) {
+    if (value && typeof value === "object" && !Array.isArray(value) && out[key] && typeof out[key] === "object" && !Array.isArray(out[key])) {
+      out[key] = deepMerge(out[key], value);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+export function stageMod(src, dest, renameMap = {}, existingManifest = null) {
+  copyTree(src, dest);
+  if (Object.keys(renameMap).length) {
+    for (const rel of walkFiles(dest)) {
+      const file = path.join(dest, rel);
+      const buffer = fs.readFileSync(file);
+      if (buffer.includes(0)) continue;
+      const text = buffer.toString("utf8");
+      const next = rewriteModNames(text, renameMap);
+      if (next !== text) fs.writeFileSync(file, next, "utf8");
+    }
+  }
+  if (existingManifest?.settings) {
+    const manifestFile = path.join(dest, "mod.json");
+    const newManifest = readJson(manifestFile);
+    if (newManifest) {
+      newManifest.settings = deepMerge(newManifest.settings ?? {}, existingManifest.settings);
+      writeJson(manifestFile, newManifest);
+    }
   }
 }
 
@@ -202,8 +273,12 @@ export function rewriteModNames(text, renameMap) {
   const entries = Object.entries(renameMap).sort((a, b) => b[0].length - a[0].length);
   for (const [from, to] of entries) {
     if (!from || !to || from === to) continue;
-    out = out.split(`mods/${from}/`).join(`mods/${to}/`);
-    out = out.split(`mods/${from}\``).join(`mods/${to}\``);
+    const esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`(?<![A-Za-z0-9_-])mods/${esc}(?=/|\`|"|')`, "g"), `mods/${to}`);
+    out = out.replace(new RegExp(`(?<![A-Za-z0-9_-])mods\\\\/${esc}\\\\/`, "g"), `mods\\/${to}\\/`);
+    out = out.split(`"${from}/`).join(`"${to}/`);
+    out = out.split(`'${from}/`).join(`'${to}/`);
+    out = out.replace(new RegExp(`mod\\.open:${esc}(?=["'\\s]|$)`, "g"), `mod.open:${to}`);
     out = out.split(`"${from}"`).join(`"${to}"`);
     out = out.split(`'${from}'`).join(`'${to}'`);
     out = out.split(`${from}.`).join(`${to}.`);
@@ -240,7 +315,7 @@ export function rewriteKeyCommands(keys, renameMap) {
       const text = String(command);
       const dot = text.indexOf(".");
       const owner = dot < 0 ? text : text.slice(0, dot);
-      out[section][key] = renameMap[owner] ? `${renameMap[owner]}${text.slice(dot)}` : text;
+      out[section][key] = renameMap[owner] ? (dot < 0 ? renameMap[owner] : `${renameMap[owner]}${text.slice(dot)}`) : text;
     }
   }
   return out;
@@ -265,10 +340,12 @@ export function mergeKeys(keys, layoutName, snippet) {
 }
 
 export function checkMods(modDirs, appHome) {
+  const env = appHome ? { ...process.env, HERDR_APP_HOME: appHome } : process.env;
   const results = [];
   for (const dir of modDirs) {
-    const result = run("herdr-app", ["check", dir], { timeout: 45000 });
-    results.push({ dir, ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() });
+    const result = run("herdr-app", ["check", dir], { timeout: 45000, env });
+    const output = [result.error?.message, result.stdout, result.stderr].filter(Boolean).join("\n").trim();
+    results.push({ dir, ok: !result.error && result.status === 0, output });
   }
   return results;
 }

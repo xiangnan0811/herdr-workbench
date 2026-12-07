@@ -9,7 +9,7 @@
 ## Local changes
 
 - `main.js` swaps `notify-send` for a bounded queue with timeout, deduplication, and stale-event checks.
-- `mod.json` adds the `timeout` (120s) and `max` (4) settings and a palette entry.
+- `mod.json` and `mod.schema.json` add the `timeout` (120s) and `max` (4) settings.
 
 ## Redistribution
 

@@ -19,6 +19,7 @@ import {
   removeTree,
   run,
   validateTheme,
+  walkFiles,
 } from "../tools/lib/workbench.mjs";
 
 const args = process.argv.slice(2);
@@ -61,8 +62,14 @@ for (const [name, spec] of Object.entries(manifest.mods)) {
       entry.ok = false;
       entry.errors.push(`integrity mismatch (manifest ${spec.integrity?.files} files/${spec.integrity?.sha256}, actual ${actual.files}/${actual.sha256})`);
     }
-    for (const rel of actual.perFile ? Object.keys(actual.perFile) : []) {
-      if (GENERATED_FILES.has(path.basename(rel))) entry.errors.push(`generated file must not be committed: ${rel}`);
+    const tracked = spawnSync("git", ["-C", REPO_ROOT, "ls-files", "-z", "--", `mods/${name}`], { encoding: "utf8" });
+    const checkPaths = tracked.status === 0
+      ? tracked.stdout.split("\0").filter(Boolean).map((p) => p.slice(`mods/${name}/`.length))
+      : walkFiles(dir);
+    for (const rel of checkPaths) {
+      if (GENERATED_FILES.has(path.basename(rel)) || rel.startsWith(".cache/") || rel.includes("/.cache/")) {
+        entry.errors.push(`generated/cache file must not be committed: ${rel}`);
+      }
     }
     if (!fs.existsSync(path.join(dir, "SOURCE.md"))) entry.errors.push("SOURCE.md missing");
     if (!spec.license) entry.errors.push("license missing from manifest");
@@ -106,6 +113,9 @@ for (const [id, spec] of themeSpecs) {
 // by the workbench even when it only contributes a palette command.
 const layoutFile = path.join(REPO_ROOT, manifest.layout.file);
 const layout = readJson(layoutFile);
+if (!layout || typeof layout !== "object" || Array.isArray(layout)) {
+  fail(`layout is missing or invalid JSON: ${manifest.layout.file}`);
+}
 const layoutMods = new Set();
 const visit = (value) => {
   if (Array.isArray(value)) return value.forEach(visit);
@@ -131,6 +141,9 @@ report.layout = { file: manifest.layout.file, referencedMods: [...layoutMods].so
 ok(`layout: ${layoutMods.size} referenced mods, all known (native sheet-side/sheet-pane allowed)`);
 
 const keys = readJson(path.join(REPO_ROOT, manifest.layout.keys));
+if (!keys || typeof keys !== "object" || Array.isArray(keys)) {
+  fail(`keys file is missing or invalid JSON: ${manifest.layout.keys}`);
+}
 for (const [section, bindings] of Object.entries(keys ?? {})) {
   if (!section.startsWith("layout:")) continue;
   for (const [key, command] of Object.entries(bindings)) {
@@ -139,6 +152,19 @@ for (const [section, bindings] of Object.entries(keys ?? {})) {
   }
 }
 ok(`keys: ${Object.keys(keys ?? {}).length} layout section(s) checked`);
+
+const recipePath = path.join(REPO_ROOT, "RECIPE.md");
+if (!fs.existsSync(recipePath)) {
+  fail("RECIPE.md is missing");
+} else {
+  const recipe = fs.readFileSync(recipePath, "utf8");
+  const missingFromRecipe = Object.keys(manifest.mods).filter((name) => !recipe.includes(`\`${name}\``));
+  if (missingFromRecipe.length) {
+    fail(`RECIPE.md is missing mod(s): ${missingFromRecipe.join(", ")}`);
+  } else {
+    ok(`RECIPE.md references all ${Object.keys(manifest.mods).length} mods`);
+  }
+}
 
 for (const file of [
   "LICENSE",
@@ -177,13 +203,13 @@ if (updates) {
 
 if (rehearse) {
   if (spawnSync("herdr-app", ["--version"], { encoding: "utf8" }).status !== 0) {
-    warn("herdr-app not found; rehearsal skipped");
+    fail("herdr-app not found; cannot run --rehearse");
   } else {
     const temp = makeTemp("herdr-workbench-check-");
     try {
       const dirs = [];
       for (const name of Object.keys(manifest.mods)) {
-        const dest = path.join(temp, name);
+        const dest = path.join(temp, "mods", name);
         copyTree(path.join(REPO_ROOT, "mods", name), dest);
         dirs.push(dest);
       }

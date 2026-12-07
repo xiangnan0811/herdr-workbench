@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import {
   REPO_ROOT,
   hashTree,
@@ -25,6 +25,8 @@ test("hashTree ignores generated files and is order-independent", () => {
     fs.writeFileSync(path.join(dir, "jsconfig.json"), "{}\n");
     fs.mkdirSync(path.join(dir, "bin"), { recursive: true });
     fs.writeFileSync(path.join(dir, "bin", "herdr-pr"), "binary\n");
+    fs.mkdirSync(path.join(dir, ".cache"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".cache", "web-123.png"), "cached\n");
     const second = hashTree(dir);
     assert.equal(second.files, 2);
     assert.equal(second.sha256, first.sha256);
@@ -33,16 +35,33 @@ test("hashTree ignores generated files and is order-independent", () => {
   }
 });
 
-test("rewriteModNames moves folder paths, commands, and quoted names", () => {
+test("rewriteModNames moves folder paths, regexes, actions, and keeps external paths intact", () => {
   const input = [
     'import x from "mods/better-changes/main.js";',
     'const name = "better-changes";',
     'run("better-changes.refresh");',
+    'projectMark("mods/t3-inbox", space);',
+    'const CACHE_COPY = /^mods\\/better-files\\/\\.cache\\/[a-zA-Z0-9_-]+\\.[a-zA-Z0-9]+$/;',
+    'built("branch-pr/bin/herdr-pr");',
+    '"x-action": "mod.open:better-search",',
+    'return `${home()}/.config/herdr-mods/better-config`;',
   ].join("\n");
-  const out = rewriteModNames(input, { "better-changes": "better-changes-workbench" });
+  const out = rewriteModNames(input, {
+    "better-changes": "better-changes-workbench",
+    "t3-inbox": "t3-inbox-workbench",
+    "better-files": "better-files-workbench",
+    "branch-pr": "branch-pr-workbench",
+    "better-search": "better-search-workbench",
+    "better-config": "better-config-workbench",
+  });
   assert.match(out, /mods\/better-changes-workbench\/main\.js/);
   assert.match(out, /"better-changes-workbench"/);
   assert.match(out, /better-changes-workbench\.refresh/);
+  assert.match(out, /projectMark\("mods\/t3-inbox-workbench"/);
+  assert.match(out, /\^mods\\\/better-files-workbench\\\/\\\.cache/);
+  assert.match(out, /built\("branch-pr-workbench\/bin\/herdr-pr"\)/);
+  assert.match(out, /"x-action": "mod\.open:better-search-workbench"/);
+  assert.match(out, /\.config\/herdr-mods\/better-config`/);
 });
 
 test("rewriteLayout renames mod ids and leaves native mods alone", () => {
@@ -71,12 +90,17 @@ test("rewriteKeyCommands follows a renamed command owner", () => {
       "ctrl-alt-1": "workbench-tabs.show-files",
       "ctrl-alt-2": "better-changes.refresh",
       "ctrl-alt-3": "native.command",
+      "ctrl-alt-4": "better-alerts",
     },
   };
-  const out = rewriteKeyCommands(keys, { "better-changes": "better-changes-workbench" });
+  const out = rewriteKeyCommands(keys, {
+    "better-changes": "better-changes-workbench",
+    "better-alerts": "better-alerts-workbench",
+  });
   assert.equal(out["layout:workbench"]["ctrl-alt-1"], "workbench-tabs.show-files");
   assert.equal(out["layout:workbench"]["ctrl-alt-2"], "better-changes-workbench.refresh");
   assert.equal(out["layout:workbench"]["ctrl-alt-3"], "native.command");
+  assert.equal(out["layout:workbench"]["ctrl-alt-4"], "better-alerts-workbench");
 });
 
 test("mergeKeys creates a section from the workbench snippet", () => {
@@ -93,4 +117,14 @@ test("the repository has no generated mod files", () => {
     assert.equal(fs.existsSync(path.join(dir, "gpui-kit.d.ts")), false, `${name} has gpui-kit.d.ts`);
     assert.equal(fs.existsSync(path.join(dir, "jsconfig.json")), false, `${name} has jsconfig.json`);
   }
+});
+
+test("privacy-scan --history fails closed when git cannot run", () => {
+  const result = spawnSync(process.execPath, [
+    path.join(REPO_ROOT, "tools/privacy-scan.mjs"), "--history", "--json",
+  ], { cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, PATH: "/nonexistent" } });
+  assert.notEqual(result.status, 0);
+  const parsed = JSON.parse(result.stdout);
+  assert.equal(parsed.ok, false);
+  assert.ok(parsed.error);
 });

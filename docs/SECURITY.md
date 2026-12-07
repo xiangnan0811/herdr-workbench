@@ -27,7 +27,8 @@ Herdr; install them only if you trust the source and this repository.
 | `better-config` | Directory listing (`ls`/`find`) and Herdr mod settings writes | When opening or saving the config editor |
 | `better-sidebar` | `git`, `gh` | When drawing branch/folder labels and PR context |
 | `better-changes` | `git` (`status`, `diff`, `worktree`, `log`, `add`, `commit`, and related) | When browsing or staging changes |
-| `better-files` | `git` (`ls-files`, `rev-parse`), `sh` for helper scripts, configured editor/file-manager/open commands | When listing, viewing, or opening files |
+| `better-files` | `git` (`ls-files`, `rev-parse`), `sh` for helper scripts, `curl` (POSIX) for remote Markdown images, configured editor/file-manager/open commands | When listing, viewing, or opening files (including Markdown files) |
+| `image-preview` | None (uses Herdr host `terminalImageFile` / `imageFile` APIs when present) | When double-clicking a terminal image, `Ctrl+click`ing an image path, or clicking Files `Preview` |
 | `branch-pr` | `git`, the `herdr-pr` helper, and `gh` through the helper | When loading PRs, checks, conversations, or worktrees |
 | `t3-inbox` | `git`, `sh` (project icon lookup/base64 reads) | When drawing agent and project rows |
 | `git-graph` | `git`, `find`, `env`; GitHub releases API over HTTPS | When drawing the graph and, at most once a day, checking for a newer release |
@@ -44,6 +45,7 @@ unavailable state. The workbench never downloads a prebuilt helper.
 | GitHub API / github.com | `git-graph` update check | One unauthenticated GET per day for the latest release | None |
 | GitHub API / github.com | `branch-pr` through `gh` | PRs, checks, conversations, files | Existing `gh` login |
 | GitHub / Linear endpoints used by the Branch PR/Issue helpers | `better-search` when searching those providers | Search results | Existing helper login |
+| Arbitrary HTTP(S) image URLs inside opened Markdown files | `better-files` (`readMarkdownImages` via local `curl`/host downloader) | Caching images referenced by Markdown files into `mods/better-files/.cache/` | None |
 | Any remote configured in a repository | `git` commands, and Git Graph's explicit Fetch button | Normal Git fetch/push operations | Existing Git credentials |
 
 There is no telemetry in this repository. `config/settings.example.json` does
@@ -61,8 +63,9 @@ not enable Herdr telemetry; the live reference records `telemetry: false`.
 - Backups: the project installer and uninstaller write state and backups under
   `$XDG_STATE_HOME/herdr-workbench` (or `~/.local/state/herdr-workbench`), not
   inside the Herdr config.
-- `better-files` may read project icon files and use configured open/editor
-  commands. `t3-inbox` reads project icon data for its rows.
+- `better-files` may read project icon files, copy local images and fetch remote HTTP(S) Markdown images into `mods/better-files/.cache/`, and use configured open/editor commands. `t3-inbox` reads project icon data for its rows.
+- `image-preview` on patched Herdr builds caches local/terminal image copies under `$HERDR_APP_HOME/data/image-preview/run-<salt>/` (`0700`/`0600` on Unix, 15-minute expiry, cleared on normal quit).
+- `tools/local-trial.mjs` (optional developer script) builds a separately named patched Herdr binary and installs into an isolated trial app home (`~/.config/herdr-app-image-preview`).
 
 ## Runtime and dependencies
 

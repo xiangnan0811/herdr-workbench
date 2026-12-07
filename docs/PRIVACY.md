@@ -71,12 +71,14 @@ real project, user, or host data. Re-review it if replaced.
 
 If a secret was ever committed, removing it from the working tree is not enough.
 Rewrite history before publishing, rotate the credential, and re-run the history
-scan. The v0.1.0 baseline and its history must be scanned before the first public
-push; the v0.4 candidate is scanned again after its commit.
+scan. The v0.1.0 baseline and its history were scanned before the first public push;
+each release commit and full Git history are scanned via `npm run privacy:history`.
 
 ## Runtime data
 
 The mods may store UI preferences and snapshots in Herdr's own localStorage
-under keys such as `repository-health.snapshots`. That runtime data stays on the
-user's machine and is not part of this repository. Do not commit a user's Herdr
-data directory, screenshots of real sessions, or agent transcripts.
+under keys such as `repository-health.snapshots`, and image caches under
+`mods/better-files/.cache/` or `$HERDR_APP_HOME/data/image-preview/run-<salt>/`.
+That runtime data stays on the user's machine and is not part of this
+repository. Do not commit a user's Herdr data directory, screenshots of real
+sessions, or agent transcripts.

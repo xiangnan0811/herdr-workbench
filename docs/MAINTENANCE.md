@@ -19,16 +19,19 @@
 npm test
 npm run check
 node maintenance/check-mods.mjs --rehearse   # requires herdr-app
+npm run check:native-patch
 npm run privacy
 npm run privacy:history
 ```
 
 `--updates` performs a network `git ls-remote` check for the repositories in
 `maintenance/upstream-lock.json`. It reports only whether HEAD differs from the
-pin; it does not prove compatibility.
+pin; it does not prove compatibility. `npm run check:native-patch` validates
+the pinned native Image Preview patch (`maintenance/upstream-lock.json`
+`nativePatch`); pass `--fetch` to apply-check it against a fresh depth-1 clone.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the same tests, check, and
-privacy scans on Node 20 for the public repository.
+GitHub Actions (`.github/workflows/ci.yml`) runs the same tests, check,
+privacy scans, and `--fetch` native-patch check on Node 20 for the public repository.
 
 ## Light themes
 

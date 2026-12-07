@@ -226,7 +226,9 @@ function age(ms) {
 }
 
 function shortHead(head) {
-  return head ? head.slice(0, 8) : tr("unknown", "未知");
+  if (!head) return tr("unknown", "未知");
+  if (head === "(initial)") return tr("unborn", "无提交");
+  return head.slice(0, 8);
 }
 
 export default class RepositoryHealth extends View {
@@ -250,8 +252,10 @@ export default class RepositoryHealth extends View {
     this.remoteLimit = REMOTE_PAGE;
     this.classifyLimit = MAX_CLASSIFY;
     this.scroll = ScrollHandle.new();
-    try { this.snapshots = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) ?? "{}") ?? {}; }
-    catch { this.snapshots = {}; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) ?? "{}");
+      this.snapshots = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    } catch { this.snapshots = {}; }
     // A view can be created while Herdr is checking a layout; timers must still
     // be registered or the panel stays frozen after that check.
     if (!checking()) this.refresh(cx);
@@ -273,21 +277,24 @@ export default class RepositoryHealth extends View {
       this.wasShown = shown;
     });
     cx.spawn(async (cx) => {
-      for (;;) {
-        const delivered = await nextCommand();
-        if (this.closed) return;
-        const command = delivered.includes(".") ? delivered.slice(delivered.lastIndexOf(".") + 1) : delivered;
-        if (command === "snapshot") this.saveSnapshot(cx);
-        else if (command === "compare") this.compareSnapshot(cx);
-        else if (command === "refresh") this.manualRefresh(cx);
-        else if (command === "clear") this.clearSnapshot(cx);
-      }
+      try {
+        for (;;) {
+          const delivered = await nextCommand();
+          if (this.closed) return;
+          const command = delivered.includes(".") ? delivered.slice(delivered.lastIndexOf(".") + 1) : delivered;
+          if (command === "snapshot") this.saveSnapshot(cx);
+          else if (command === "compare") this.compareSnapshot(cx);
+          else if (command === "refresh") this.manualRefresh(cx);
+          else if (command === "clear") this.clearSnapshot(cx);
+        }
+      } catch {}
     });
   }
 
   close() {
     this.closed = true;
     this.seq++;
+    this.stashToken = (this.stashToken ?? 0) + 1;
     this.stashDiff = null;
   }
 
@@ -314,6 +321,7 @@ export default class RepositoryHealth extends View {
     if (!force && this.fetching && this.key === key) return;
     if (!force && quiet && this.data && this.key === key && Date.now() - this.lastAt < REFRESH_MS - 2_000) return;
     const token = ++this.seq;
+    this.stashToken = (this.stashToken ?? 0) + 1;
     const changed = Boolean(this.key && this.key !== key);
     this.key = key;
     this.fetching = true;
@@ -327,7 +335,7 @@ export default class RepositoryHealth extends View {
     cx.spawn(async (cx) => {
       const started = Date.now();
       try {
-        const data = await this.load(context.folder, context.branch, cx);
+        const data = await this.load(context.folder, context.branch, cx, token);
         if (this.closed || token !== this.seq) return;
         this.data = data;
         this.phase = "ready";
@@ -343,15 +351,21 @@ export default class RepositoryHealth extends View {
         this.lastAt = Date.now();
         this.duration = Date.now() - started;
       } finally {
-        if (token === this.seq) this.fetching = false;
-        cx.notify();
+        if (token === this.seq) {
+          this.fetching = false;
+          if (!this.closed) cx.notify();
+        }
       }
     });
   }
 
-  async load(folder, branchHint, cx) {
-    this.loadStep = tr("Reading repository root", "读取仓库根目录");
-    cx.notify();
+  async load(folder, branchHint, cx, token) {
+    const setStep = (msg) => {
+      if (this.closed || token !== this.seq) return;
+      this.loadStep = msg;
+      cx.notify();
+    };
+    setStep(tr("Reading repository root", "读取仓库根目录"));
     const rootOut = await runGit(["rev-parse", "--show-toplevel"], folder);
     if (rootOut.code !== 0) throw new Error((rootOut.stderr || tr("Not a Git repository", "不是 Git 仓库")).trim());
     const root = rootOut.stdout.trim();
@@ -359,8 +373,7 @@ export default class RepositoryHealth extends View {
     if (commonOut.code !== 0) throw new Error((commonOut.stderr || tr("Cannot read the Git common directory", "无法读取 Git 公共目录")).trim());
     const commonDir = commonOut.stdout.trim();
     const identity = normalizePath(commonDir);
-    this.loadStep = tr("Reading status / worktrees / branches / stashes", "读取 status / worktrees / branches / stashes");
-    cx.notify();
+    setStep(tr("Reading status / worktrees / branches / stashes", "读取 status / worktrees / branches / stashes"));
 
     const [statusRaw, worktreeRaw, branchesRaw, stashRaw] = await Promise.all([
       gitText(["status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"], root),
@@ -371,8 +384,7 @@ export default class RepositoryHealth extends View {
 
     const status = parseStatus(statusRaw);
     const worktrees = parseWorktrees(worktreeRaw);
-    this.loadStep = tr(`Checking ${worktrees.length} worktree(s)`, `逐个检查 ${worktrees.length} 个 worktree`);
-    cx.notify();
+    setStep(tr(`Checking ${worktrees.length} worktree(s)`, `逐个检查 ${worktrees.length} 个 worktree`));
     const branches = parseBranches(branchesRaw);
     const stashes = parseStashes(stashRaw);
     const branchRows = branches.map((b) => b.local
@@ -413,8 +425,7 @@ export default class RepositoryHealth extends View {
       return row;
     });
 
-    this.loadStep = tr(`Comparing ${localBranches.length} branch(es)`, `比较 ${localBranches.length} 个分支`);
-    cx.notify();
+    setStep(tr(`Comparing ${localBranches.length} branch(es)`, `比较 ${localBranches.length} 个分支`));
     const withRelations = await mapLimit(localBranches.slice(0, this.classifyLimit ?? MAX_CLASSIFY), MAX_CONCURRENCY, async (b) => {
       try { return { ...b, relation: await relationFor(b.name, target, root) }; }
       catch (error) { return { ...b, relation: { kind: "unknown", detail: tr(`Query failed: ${error?.message ?? error}`, `查询失败：${error?.message ?? error}`) } }; }
@@ -425,8 +436,7 @@ export default class RepositoryHealth extends View {
       relation: b.local ? (relationByName.get(b.name) ?? { kind: "unknown", detail: tr("unclassified (concurrency limit reached)", "未分类（超过并发上限）") }) : null,
     }));
 
-    this.loadStep = tr("Reading unpushed commits", "读取未推送提交");
-    cx.notify();
+    setStep(tr("Reading unpushed commits", "读取未推送提交"));
     let unpushed = null;
     if (status.upstream && !status.upstreamGone) {
       const r = await Promise.race([
@@ -441,7 +451,7 @@ export default class RepositoryHealth extends View {
       root,
       commonDir,
       folder,
-      branch: status.branch ?? branchHint ?? null,
+      branch: status.detached ? null : (status.branch ?? branchHint ?? null),
       head: status.head,
       upstream: status.upstream,
       ahead: status.ahead,
@@ -472,8 +482,18 @@ export default class RepositoryHealth extends View {
   saveSnapshot(cx) {
     if (!this.data) return;
     const snap = capture(this.data);
-    this.snapshots[this.data.identity] = snap;
-    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(this.snapshots));
+    const id = this.data.identity;
+    const prev = this.snapshots[id];
+    this.snapshots[id] = snap;
+    try {
+      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(this.snapshots));
+    } catch (error) {
+      if (prev === undefined) delete this.snapshots[id];
+      else this.snapshots[id] = prev;
+      this.message = tr(`Cannot save snapshot: ${error?.message ?? error}`, `无法保存快照：${error?.message ?? error}`);
+      cx.notify();
+      return;
+    }
     this.comparison = null;
     this.message = tr(`Saved baseline at ${formatTime(snap.at)}`, `已保存 ${formatTime(snap.at)} 的基线`);
     cx.notify();
@@ -506,24 +526,37 @@ export default class RepositoryHealth extends View {
 
   clearSnapshot(cx) {
     if (!this.data) return;
-    delete this.snapshots[this.data.identity];
-    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(this.snapshots));
+    const id = this.data.identity;
+    const prev = this.snapshots[id];
+    delete this.snapshots[id];
+    try {
+      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(this.snapshots));
+    } catch (error) {
+      if (prev !== undefined) this.snapshots[id] = prev;
+      this.message = tr(`Cannot clear snapshot: ${error?.message ?? error}`, `无法清除快照：${error?.message ?? error}`);
+      cx.notify();
+      return;
+    }
     this.comparison = null;
     this.message = tr("Cleared this repository's snapshot", "已清除此仓库的快照");
     cx.notify();
   }
 
   showStashDiff(stash, cx) {
+    this.stashToken = (this.stashToken ?? 0) + 1;
     if (this.stashDiff?.ref === stash.ref) { this.stashDiff = null; cx.notify(); return; }
+    const token = this.stashToken;
+    const root = this.data?.root;
     this.stashDiff = { ref: stash.ref, text: tr("Reading…", "读取中…") };
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await runGit(["stash", "show", "--no-ext-diff", "--unified=3", stash.ref], this.data?.root);
-        if (this.closed) return;
+        const r = await runGit(["stash", "show", "--no-ext-diff", "--no-textconv", "--unified=3", stash.ref], root);
+        if (this.closed || token !== this.stashToken || this.data?.root !== root) return;
         if (r.code !== 0) this.stashDiff = { ref: stash.ref, text: (r.stderr || tr("Cannot read the stash diff", "无法读取 stash diff")).trim() };
         else this.stashDiff = { ref: stash.ref, text: r.stdout.slice(0, 200_000) };
       } catch (error) {
+        if (this.closed || token !== this.stashToken || this.data?.root !== root) return;
         this.stashDiff = { ref: stash.ref, text: String(error?.message ?? error) };
       }
       cx.notify();
@@ -615,7 +648,7 @@ export default class RepositoryHealth extends View {
         .child(div().text_color(t.dim).text_size(10.5).child(state))
         .child(h_flex().gap(8).child(div().text_color(t.dim).text_size(10.5).child(shortHead(w.head))).child(div().text_color(t.dim).text_size(10.5).child(ab)))
         .when(Boolean(w.lockedReason), (el) => el.child(div().text_color(t.dim).text_size(10.5).child(tr(`Locked: ${w.lockedReason}`, `锁定原因：${w.lockedReason}`))))
-        .when(Boolean(w.prunableReason), (el) => el.child(div().text_color(t.dim).text_size(10.5).child(`prunable：${w.prunableReason}`)))
+        .when(Boolean(w.prunableReason), (el) => el.child(div().text_color(t.dim).text_size(10.5).child(tr(`Prunable: ${w.prunableReason}`, `可清理：${w.prunableReason}`))))
         .child(div().text_color(t.dim).text_size(10.5).child(w.agents.length ? `Agent: ${w.agents.join(" · ")}` : tr("Agent: unknown (no reliable cwd link)", "Agent: 未知（无可靠 cwd 关联）"))));
     }
     if (!d.worktrees.length) list.child(div().text_color(t.muted).child(tr("No worktree records", "没有 worktree 记录")));

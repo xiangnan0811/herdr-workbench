@@ -7,9 +7,10 @@ non-destructive install, update, and removal tooling.
 
 ![herdr-workbench layout](preview.png)
 
-> **Status:** v0.4.0 adds Image Preview: double-click a terminal's Kitty image,
-> or open an image path from Files or Ctrl+click. See the
-> [GitHub release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.0)
+> **Status:** v0.4.1 hardens lifecycle tooling and workbench mods on top of
+> v0.4.0 Image Preview (double-click a terminal's Kitty image, or open an image
+> path from Files or Ctrl+click). See the
+> [GitHub release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.1)
 > and [Release status](#release-status).
 
 ## Why use it
@@ -81,9 +82,10 @@ in each mod's `SOURCE.md`.
 
 ## Layout and shortcuts
 
-The layout is a 320 px sidebar, a 46 px Engineering tab bar, the active terminal,
-and a hidden 368 px right stack. The floating notifications block does not take a
-pane. The layout uses no title bar and 4 px pane gaps.
+The layout is a 320 px fixed-width sidebar, a 46 px Engineering tab bar, the active
+terminal, and a hidden 368 px right stack. The floating notifications block does
+not take a pane. The layout uses no title bar; `pane_gaps` defaults to `off`
+(`config/settings.example.json` sets `4` for 4 px pane gaps).
 
 `keys.json` contains only a layout-scoped section:
 
@@ -281,16 +283,17 @@ recovery and conflict handling.
 
 ## Verification and compatibility
 
-**Declared support for v0.4:** Linux x86_64 with Herdr App 0.1.20. macOS,
+**Declared support for v0.4.1:** Linux x86_64 with Herdr App 0.1.20. macOS,
 Windows/WSL, other Wayland compositors, and display scales other than 100%/150%
 are **unverified** and are not release blockers for this release, but must not
 be described as supported.
 
 Actual local evidence:
 
-- `npm test`: 54/54 tests passing (Gallery flow, install/uninstall, missing Go,
-  language fallback, linking, hashes, parsers, theme structure/contrast/lifecycle,
-  image preview math, privacy-adjacent checks).
+- `npm test`: 66/66 tests passing (Gallery flow, install/update/uninstall
+  staging, `.cache/` & `lstat` symlink guards, `better-changes` pin probe,
+  missing Go, language fallback, linking, hashes, parsers, theme
+  structure/contrast/lifecycle, image preview math, privacy-adjacent checks).
 - `npm run check`: all 12 mods, layout, keys, integrity, licenses, and notices.
 - `node maintenance/check-mods.mjs --rehearse`: real `herdr-app 0.1.20` check on
   all 12 mods.
@@ -329,10 +332,12 @@ keys.json                       six layout-scoped shortcuts
 config/settings.example.json    minimal settings example
 config/keys.reference.json      personal reference keys (not installed globally)
 config/settings.reference.json  personal reference settings
+themes/                         optional light themes (`wb-daylight`, `wb-linen`, `wb-mist`)
 maintenance/
   mods-manifest.json            mods, licenses, pins, local changes, integrity
   upstream-lock.json            exact upstream commits / baselines
   check-mods.mjs                consistency and optional rehearsal check
+  check-native-patch.mjs        native patch static, local-source, and clone checks
   refresh-integrity.mjs         recompute hashes after an intentional edit
   patches/                      live maintenance patches
   patches/upstream/             per-mod diffs from the pinned upstream
@@ -353,25 +358,29 @@ project is a behavioral reference only; no code from it is included.
 
 ## Release status
 
-v0.4.0 is the current public release at
-[`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench).
-It keeps the v0.2.0 layout and mods, adds the three optional light themes from
-v0.3.0, and ships Image Preview as the twelfth mod. Direct terminal-image
+v0.4.1 is the current public release at
+[`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench)
+and is listed in the official Herdr Gallery (`herdr-layout` topic).
+It keeps the v0.2.0 layout and mods, the three optional light themes from
+v0.3.0, and the v0.4.0 Image Preview mod (defaulting to English; custom overlay
+callers can pass `props.language: "zh-CN"`), while hardening lifecycle tooling,
+zoom coordinate handling, and upstream mod edge cases. Direct terminal-image
 double-click needs the opt-in native API patch in
 [`docs/IMAGE-PREVIEW.md`](docs/IMAGE-PREVIEW.md); stock 0.1.20 starts safely but
 the gesture is unavailable. For the separately named patched build that can be
 used beside the official app, see [`docs/LOCAL-TRIAL.md`](docs/LOCAL-TRIAL.md).
-The `herdr-layout` topic requests Gallery listing; the Gallery may take up to an
-hour to show it and has not been independently confirmed yet.
 
-Preserve the `v0.1.0` and `v0.2.0` tags and history. Future changes should ship
-as a new version rather than moving a published tag.
+Preserve the `v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.4.0`, and `v0.4.1` tags and
+history. Future changes should ship as a new version rather than moving a
+published tag.
 
 ## Documentation
 
 - [RECIPE.md](RECIPE.md) — Gallery rebuild brief
 - [CHANGELOG.md](CHANGELOG.md)
 - [RELEASE_NOTES.md](RELEASE_NOTES.md)
+- [docs/IMAGE-PREVIEW.md](docs/IMAGE-PREVIEW.md)
+- [docs/UPSTREAM-IMAGE-PREVIEW.md](docs/UPSTREAM-IMAGE-PREVIEW.md)
 - [docs/SECURITY.md](docs/SECURITY.md)
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
 - [docs/MAINTENANCE.md](docs/MAINTENANCE.md)

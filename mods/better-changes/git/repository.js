@@ -26,10 +26,10 @@ function normalizePath(path) {
   return String(path ?? "").replace(/\/+$/, "");
 }
 
-function pathInside(path, folder) {
-  const p = normalizePath(path);
-  const f = normalizePath(folder);
-  return Boolean(p && f && (f === p || f.startsWith(`${p}/`)));
+function pathInside(root, candidate) {
+  const r = normalizePath(root);
+  const c = normalizePath(candidate);
+  return Boolean(r && c && (c === r || c.startsWith(`${r}/`)));
 }
 
 function activeTerminal() {
@@ -72,6 +72,20 @@ export const gitMethods = {
   ensureChoiceState() {
     if (!this.repoChoices) this.repoChoices = new Map();
     if (!this.lastActive) this.lastActive = new Map();
+    if (this.pinCheck === undefined) this.pinCheck = null;
+    if (this.pinCheckToken === undefined) this.pinCheckToken = 0;
+  },
+
+  clearPinCheck(spaceId) {
+    if (spaceId && this.pinCheck?.spaceId !== spaceId) return;
+    this.pinCheck = null;
+    this.pinCheckToken = (this.pinCheckToken ?? 0) + 1;
+  },
+
+  isPinCheckPending() {
+    const space = spaces().find((s) => s.active);
+    if (!space || !this.pinCheck?.pending) return false;
+    return this.pinCheck.spaceId === space.id && this.pinCheck.signature === activeSignature();
   },
 
   location() {
@@ -107,6 +121,7 @@ export const gitMethods = {
       on: this.on ?? space.machine ?? null,
     });
     this.lastActive.set(space.id, activeSignature());
+    this.clearPinCheck(space.id);
     this.repoMenuOpen = false;
     this.refresh(cx);
   },
@@ -117,28 +132,71 @@ export const gitMethods = {
     if (!space) return;
     this.repoChoices.delete(space.id);
     this.lastActive.delete(space.id);
+    this.clearPinCheck(space.id);
     this.repoMenuOpen = false;
     this.refresh(cx);
   },
 
   // A manual worktree choice stays while the same terminal is there, or while
-  // another terminal points inside that checkout. Any move to a different
-  // checkout drops the pin; otherwise Stage/Commit could silently target the
-  // worktree the person left. A mod tab has no terminal, so it keeps the pin.
-  guardRepoChoice() {
+  // another terminal points inside the same Git checkout. When a changed
+  // signature stays under choice.path, verify the terminal's actual Git
+  // toplevel before accepting it so nested worktrees and submodules never stay
+  // pinned to the parent. Mutating actions wait while that check is in flight.
+  guardRepoChoice(cx) {
     this.ensureChoiceState();
     const space = spaces().find((s) => s.active);
     if (!space) return false;
     const choice = this.repoChoices.get(space.id);
-    if (!choice) return false;
+    if (!choice) {
+      this.clearPinCheck(space.id);
+      return false;
+    }
     const terminal = activeTerminal();
     const signature = activeSignature();
     const previous = this.lastActive.get(space.id);
-    this.lastActive.set(space.id, signature);
-    if (terminal && previous !== undefined && previous !== signature && !pathInside(terminal.cwd, choice.path)) {
+    if (!terminal || previous === undefined || previous === signature) {
+      this.lastActive.set(space.id, signature);
+      this.clearPinCheck(space.id);
+      return false;
+    }
+    if (!pathInside(choice.path, terminal.cwd)) {
+      this.lastActive.set(space.id, signature);
       this.repoChoices.delete(space.id);
+      this.clearPinCheck(space.id);
       return true;
     }
+    if (
+      this.pinCheck?.pending &&
+      this.pinCheck.spaceId === space.id &&
+      this.pinCheck.signature === signature &&
+      this.pinCheck.choicePath === choice.path
+    ) {
+      return false;
+    }
+    if (!cx?.spawn) return false;
+    const token = ++this.pinCheckToken;
+    const on = choice.on ?? space.machine ?? null;
+    this.pinCheck = { spaceId: space.id, signature, choicePath: choice.path, token, pending: true };
+    cx.spawn(async (cx) => {
+      try {
+        const top = await this.git(["rev-parse", "--show-toplevel"], terminal.cwd, on);
+        if (this.pinCheckToken !== token) return;
+        const currentSpace = spaces().find((s) => s.active);
+        if (!currentSpace || currentSpace.id !== space.id) return;
+        if (activeSignature() !== signature) return;
+        if (this.repoChoices.get(space.id)?.path !== choice.path) return;
+        this.lastActive.set(space.id, signature);
+        const resolved = top.code === 0 ? normalizePath(top.stdout.trim()) : "";
+        if (resolved !== normalizePath(choice.path)) {
+          this.repoChoices.delete(space.id);
+          this.pinCheck = null;
+          this.refresh(cx);
+        }
+      } finally {
+        if (this.pinCheck?.token === token) this.pinCheck = null;
+        cx.notify();
+      }
+    });
     return false;
   },
 
@@ -172,7 +230,8 @@ export const gitMethods = {
         if (this.isCurrent(context)) this.error = error.message;
       } finally {
         this.loading = false;
-        cx.notify();
+        if (!this.busy && !checking() && this.contextKey() !== this.context) this.refresh(cx);
+        else cx.notify();
       }
     });
   },
@@ -332,6 +391,7 @@ export const gitMethods = {
   },
 
   indexAction(action, path, cx) {
+    if (this.mode === "sidebar" && (this.guardRepoChoice(cx) || this.isPinCheckPending())) return;
     if (!this.root || this.busy || this.contextKey() !== this.context) return;
     const commands = path ? [this.indexArgs(action, path)] : this.bulkIndexCommands(action);
     const root = this.root;
@@ -423,6 +483,7 @@ export const gitMethods = {
       !this.input ||
       !this.root ||
       this.busy ||
+      this.isPinCheckPending() ||
       this.contextKey() !== this.context ||
       (mode === "amend" && !this.hasHead)
     )
@@ -478,6 +539,7 @@ export const gitMethods = {
       !this.root ||
       this.busy ||
       this.loading ||
+      this.isPinCheckPending() ||
       this.conflicts ||
       this.contextKey() !== this.context
     )
@@ -493,6 +555,7 @@ export const gitMethods = {
   // Both use the index as it is, never `-a`. A failure keeps the draft, and a
   // success keeps anything typed while it ran.
   commit(cx) {
+    if (this.mode === "sidebar" && this.guardRepoChoice(cx)) return;
     if (!this.canCommit()) return;
     const { root, on, context } = this;
     const draft = this.message;

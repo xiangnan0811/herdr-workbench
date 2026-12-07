@@ -3,7 +3,7 @@
     "main": {
       "pane_gaps": "4"
     },
-    "main-mods": {
+    "workbench": {
       "pane_gaps": "4"
     }
   },

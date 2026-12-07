@@ -72,12 +72,12 @@
      // Follow the space first, as the slower look does, so it can't cancel this load after.
      const sp = activeSpace();
 -    const key = spaceContextKey(sp);
-+    const observed = this.gitBranch?.space === sp?.id ? this.gitBranch.branch : "";
++    const observed = sp && this.gitBranch && this.gitBranch.space === sp.id && this.gitBranch.folder === sp.folder ? this.gitBranch.branch : "";
 +    const key = spaceContextKey(sp, observed);
      if (key !== this.spaceKey) this.changeSpace(sp, key, cx);
      // A write in progress finishes first; the ask waits for the next look.
      if (ask?.number && ask.space === sp?.id && ask.at > (this.askedAt ?? 0) && Date.now() - ask.at < ASK_MS && !this.mutating) {
-@@ -187,6 +211,21 @@
+@@ -187,6 +211,22 @@
      }
    }
  
@@ -86,7 +86,8 @@
 +    const token = ++this.gitBranchToken;
 +    this.gitBranchProbe = true;
 +    gitBranchFor(sp).then((branch) => {
-+      if (token !== this.gitBranchToken) return;
++      const active = activeSpace();
++      if (token !== this.gitBranchToken || active?.id !== sp.id || active?.folder !== sp.folder) return;
 +      this.gitBranch = { space: sp.id, folder: sp.folder, branch: branch ?? "", at: Date.now() };
 +      const key = spaceContextKey(sp, this.gitBranch.branch);
 +      if (key !== this.spaceKey) this.changeSpace(sp, key, cx);
@@ -99,7 +100,7 @@
    startPolling(cx) {
      cx.timer.every(ASK_POLL_MS, (cx) => this.takeAsk(cx));
      cx.timer.every(CONTEXT_POLL_MS, (cx) => {
-@@ -205,7 +244,15 @@
+@@ -205,7 +245,15 @@
          cx.notify();
        }
        const sp = activeSpace();
@@ -107,7 +108,7 @@
 +      const shown = panelShown(layout(), "branch-pr");
 +      if (shown && !this.gitBranchProbe && Date.now() - (this.gitBranch?.at ?? 0) > BRANCH_PROBE_MS)
 +        this.probeGitBranch(sp, cx);
-+      const observed = this.gitBranch?.space === sp?.id ? this.gitBranch.branch : "";
++      const observed = sp && this.gitBranch && this.gitBranch.space === sp.id && this.gitBranch.folder === sp.folder ? this.gitBranch.branch : "";
 +      const key = spaceContextKey(sp, observed);
 +      // Reopening the panel reads once, even when the branch and repository did
 +      // not change; a PR's checks and reviews may have moved on while it was hidden.
@@ -116,7 +117,7 @@
        if (key !== this.spaceKey) this.changeSpace(sp, key, cx);
        this.rememberView();
        const minute = Math.floor(Date.now() / 60000);
-@@ -218,7 +265,7 @@
+@@ -218,7 +266,7 @@
          duration(this.settings.refresh.every, REFRESH_INTERVAL_MS);
        // Coming back to a hidden panel makes it due at once, if it's been a while.
        // A space still settling starts its own reads.
@@ -151,3 +152,19 @@ index 3e2cf08..2fc8236 100644
      .text_size(TEXT.small)
      .text_color(t.foreground)
      .accessibility_label(label);
+diff --git a/mods/branch-pr/github/discovery.js b/mods/branch-pr/github/discovery.js
+index a33ab31..f91744d 100644
+--- a/mods/branch-pr/github/discovery.js
++++ b/mods/branch-pr/github/discovery.js
+@@ -29,6 +29,11 @@ export const discoveryMethods = {
+     this.branchToken++;
+     this.searchToken++;
+     this.settleToken++;
++    this.gitBranchToken++;
++    this.gitBranchProbe = false;
++    if (this.gitBranch && (this.gitBranch.space !== sp?.id || this.gitBranch.folder !== sp?.folder)) {
++      this.gitBranch = null;
++    }
+     this.settling = false;
+     this.repoLoading = false;
+     this.branchLoading = false;

@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { REPO_ROOT, walkFiles } from "./lib/workbench.mjs";
+import { REPO_ROOT } from "./lib/workbench.mjs";
 
 const args = process.argv.slice(2);
 const json = args.includes("--json");
@@ -60,16 +60,26 @@ function walk(dir, rel = "") {
 }
 walk(REPO_ROOT);
 
+let scanError = null;
 if (history) {
   const log = spawnSync("git", ["-C", REPO_ROOT, "log", "-p", "--all", "--no-color"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  if (log.status === 0) scanText(log.stdout, "<git history>");
-  else if (!json) console.warn(`WARN git history scan unavailable: ${(log.stderr || "").trim()}`);
+  if (log.error || log.status !== 0) {
+    scanError = (log.error?.message || log.stderr || `git log exited ${log.status}`).trim();
+  } else {
+    scanText(log.stdout, "<git history>");
+  }
 }
 
 const unique = [...new Map(findings.map((f) => [`${f.file}:${f.line}:${f.rule}:${f.match}`, f])).values()];
-if (json) console.log(JSON.stringify({ ok: unique.length === 0, findings: unique }, null, 2));
+const ok = unique.length === 0 && !scanError;
+if (json) console.log(JSON.stringify({ ok, ...(scanError ? { error: scanError } : {}), findings: unique }, null, 2));
 else {
   for (const f of unique) console.error(`FAIL ${f.file}:${f.line} ${f.rule}: ${f.match}`);
-  console.log(unique.length ? `\n${unique.length} potential privacy finding(s)` : "privacy scan: no findings");
+  if (scanError) console.error(`FAIL git history scan failed: ${scanError}`);
+  if (scanError && !unique.length) {
+    // Error already reported above.
+  } else {
+    console.log(unique.length ? `\n${unique.length} potential privacy finding(s)` : "privacy scan: no findings");
+  }
 }
-process.exit(unique.length ? 1 : 0);
+process.exit(ok ? 0 : 1);

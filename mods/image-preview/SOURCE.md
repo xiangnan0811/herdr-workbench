@@ -8,10 +8,10 @@
 
 - Original overlay for terminal kitty images and local image files.
 - `main.js` is the view; `model.js` holds fit, zoom and pan geometry so it can be
-  tested without GPUI; `link.js` opens the same overlay for a Ctrl/Cmd-clicked
-  image path.
-- Chinese labels and hints are part of the default UI. The preview does not
-  import another mod or the layout.
+  tested without GPUI; `i18n.js` holds English (default) and Simplified Chinese
+  (`props.language` = `"zh-CN"` / `"zh"`) UI copy; `link.js` opens the same
+  overlay for a Ctrl/Cmd-clicked image path.
+- The preview does not import another mod or the layout.
 
 ## Herdr dependency
 

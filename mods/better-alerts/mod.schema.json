@@ -76,6 +76,20 @@
               "description": "Post a notification when an agent finishes while you aren't looking at it.",
               "type": "boolean",
               "default": true
+            },
+            "timeout": {
+              "title": "Timeout",
+              "description": "How long a Linux desktop notification stays open (e.g. 120s).",
+              "type": "string",
+              "default": "120s"
+            },
+            "max": {
+              "title": "Max active",
+              "description": "Maximum number of concurrent desktop notifications.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8,
+              "default": 4
             }
           }
         }

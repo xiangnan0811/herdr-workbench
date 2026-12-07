@@ -14,6 +14,10 @@ release requires explicit approval from the repository owner.
   release commit.
 - `v0.4.0` adds Image Preview and the opt-in native API patch; the tag points
   to the release commit.
+- `v0.4.1` hardens installer/updater/uninstaller lifecycle handling, upstream
+  mod fixes (`better-changes`, `better-alerts`, `better-files`, `branch-pr`,
+  `workbench-tabs`), `image-preview` English default / UI-zoom math,
+  `repository-health` detached/unborn parsing & race guards, and Gallery checks.
 - Required Gallery topic: `herdr-layout`.
 - Do not add `herdr-mod` or publish Repository Health separately in this release.
 
@@ -46,13 +50,13 @@ For a future version, only after the checklist:
 ```sh
 git status --short
 git add -A
-git commit -m "Release herdr-workbench v0.4.0"
-git tag -a v0.4.0 -m "herdr-workbench v0.4.0"
-git show --stat --oneline v0.4.0
+git commit -m "Release herdr-workbench v0.4.1"
+git tag -a v0.4.1 -m "herdr-workbench v0.4.1"
+git show --stat --oneline v0.4.1
 ```
 
-The v0.2.0 release used this flow with explicit owner approval; the v0.3.0 and
-v0.4.0 releases follow the same flow. The historic
+The v0.2.0 release used this flow with explicit owner approval; v0.3.0, v0.4.0,
+and v0.4.1 follow the same flow. The historic
 `v0.1.0` tag was recreated once before publication to remove a private email
 from its annotated-tag metadata; the commit it points to was not changed.
 
@@ -72,9 +76,9 @@ git push -u origin main
 git push origin v0.1.0
 
 # 3. Push the candidate tag and create the GitHub Release.
-git push origin v0.4.0
-gh release create v0.4.0 \
-  --title "herdr-workbench v0.4.0" \
+git push origin v0.4.1
+gh release create v0.4.1 \
+  --title "herdr-workbench v0.4.1" \
   --notes-file RELEASE_NOTES.md
 
 # 4. Add the Gallery topic. The Gallery discovers herdr-layout repositories.
@@ -89,7 +93,7 @@ Verify after publishing:
 
 ```sh
 gh repo view <owner>/herdr-workbench --json url,repositoryTopics
-gh release view v0.4.0
+gh release view v0.4.1
 ```
 
 The Gallery can take up to an hour to list the repository. A Gallery listing is

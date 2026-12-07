@@ -29,6 +29,11 @@ export const discoveryMethods = {
     this.branchToken++;
     this.searchToken++;
     this.settleToken++;
+    this.gitBranchToken++;
+    this.gitBranchProbe = false;
+    if (this.gitBranch && (this.gitBranch.space !== sp?.id || this.gitBranch.folder !== sp?.folder)) {
+      this.gitBranch = null;
+    }
     this.settling = false;
     this.repoLoading = false;
     this.branchLoading = false;

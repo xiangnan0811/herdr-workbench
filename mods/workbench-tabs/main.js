@@ -86,7 +86,9 @@ export default class Tabs extends View {
   savePanel(space, value) {
     const panels = savedPanels();
     if (checking() || panels[space] === value) return;
-    localStorage.setItem("panels", JSON.stringify({ ...panels, [space]: value }));
+    try {
+      localStorage.setItem("panels", JSON.stringify({ ...panels, [space]: value }));
+    } catch {}
   }
 
   showPanel(value, cx) {
@@ -94,7 +96,7 @@ export default class Tabs extends View {
     this.pending = pending;
     // The commands and a reset can both land before the next paint.
     cx.timer.after(1000, cx => {
-      if (this.pending !== pending) return;
+      if (this.closed || this.pending !== pending) return;
       this.pending = null;
       cx.notify();
     });
@@ -129,6 +131,8 @@ export default class Tabs extends View {
       run("tab.select", { id: existing });
       return;
     }
+    this.openingGraphs ??= new Set();
+    if (this.openingGraphs.has(space.id)) return;
     const tab = space.tabs?.find((t) => t.active)?.id;
     const inSpace = new Set((space.tabs ?? []).map((t) => t.id));
     const all = panes().filter((p) => inSpace.has(p.tab) && p.cwd);
@@ -150,19 +154,26 @@ export default class Tabs extends View {
         return null;
       }
     };
+    this.openingGraphs.add(space.id);
     (async () => {
-      for (const cwd of candidates) {
-        const root = await probe(cwd);
-        if (root) {
-          run("tab.new", { mod: "git-graph", props: { folder: root } });
-          return;
+      try {
+        for (const cwd of candidates) {
+          const root = await probe(cwd);
+          if (this.closed) return;
+          if (root) {
+            run("tab.new", { space: space.id, mod: "git-graph", props: { folder: root } });
+            return;
+          }
         }
+        if (this.closed) return;
+        notify({
+          title: "Git Graph",
+          body: "This Space has no Git repository. Focus a project terminal or open one from a repository.",
+          level: "warning",
+        });
+      } finally {
+        this.openingGraphs.delete(space.id);
       }
-      notify({
-        title: "Git Graph",
-        body: "This Space has no Git repository. Focus a project terminal or open one from a repository.",
-        level: "warning",
-      });
     })().catch(() => {});
   }
 

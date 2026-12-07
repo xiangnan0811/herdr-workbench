@@ -56,6 +56,7 @@ function pathAfter(token, prefixLength) {
 export function parseStatus(raw) {
   const result = {
     branch: null,
+    detached: false,
     head: null,
     upstream: null,
     ahead: null,
@@ -69,8 +70,11 @@ export function parseStatus(raw) {
     const token = tokens[i];
     if (!token) continue;
     if (token.startsWith("# branch.oid ")) result.head = token.slice(13).trim();
-    else if (token.startsWith("# branch.head ")) result.branch = token.slice(14).trim();
-    else if (token.startsWith("# branch.upstream ")) result.upstream = token.slice(18).trim();
+    else if (token.startsWith("# branch.head ")) {
+      const head = token.slice(14).trim();
+      result.detached = head === "(detached)";
+      result.branch = result.detached ? null : head;
+    } else if (token.startsWith("# branch.upstream ")) result.upstream = token.slice(18).trim();
     else if (token.startsWith("# branch.ab ")) {
       const m = /\+(\d+)\s+-(\d+)/.exec(token);
       if (m) {

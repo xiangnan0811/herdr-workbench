@@ -2,7 +2,7 @@
   "schema": 1,
   "workbench": {
     "name": "herdr-workbench",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "license": "Apache-2.0"
   },
   "herdr": {
@@ -28,11 +28,11 @@
       "installFolder": "mods/better-alerts",
       "localChanges": [
         "Bounded notify-send queue with timeout, deduplication and stale-event checks.",
-        "mod.json adds timeout=120s, max=4 and a palette entry."
+        "mod.json and mod.schema.json add timeout=120s and max=4."
       ],
       "integrity": {
         "files": 6,
-        "sha256": "c958c486711bcedd84dbf7b4c94c30a6dc3bd1121248754cf4c4a6a9e7713c33"
+        "sha256": "bf1f27897fbe203f7f24ce6f3b74808913031d209ff8dc61d5e7f4f5b94024ea"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -147,7 +147,7 @@
       ],
       "integrity": {
         "files": 36,
-        "sha256": "eda0219c78375a608310818e3fd8c614ecaaa4d10410bd75fea67f06072f843c"
+        "sha256": "44c2a072cf0ccc21474b5ba26c9699c5494385a591547360cae651602bd3a13d"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -170,7 +170,7 @@
       ],
       "integrity": {
         "files": 37,
-        "sha256": "6cb9b5474f647d3536ade4e254fe5c2d3bf6130806439086094db01ffb82ce66"
+        "sha256": "fbda3a1755e077218a48ee50c141f90cb74d235064575178e6a1e291366d080e"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -216,7 +216,7 @@
       ],
       "integrity": {
         "files": 41,
-        "sha256": "9a93ea17661ac86fe26346d0c4e12e261ac54384a325810fa31c33759acaa77b"
+        "sha256": "f3bbfce460b5d444d6bfb320fed5bd6acbe8cd0a7881be8189d912b7b9b1bc55"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -241,7 +241,7 @@
       ],
       "integrity": {
         "files": 9,
-        "sha256": "b9f63a64108b1b531f165ad30c10ac1984d26bfb7bac914410686921ea22d9de"
+        "sha256": "0263f9d77c29186d0fe7d0fb8c3e851096b931cab9dd75af6348b2211a98123a"
       },
       "upstream": {
         "repo": "herdrdev/herdr-app",
@@ -263,7 +263,7 @@
       ],
       "integrity": {
         "files": 5,
-        "sha256": "b9505c64d6b7af5c9336729604315335d84b413aa25818035cf194c15288b304"
+        "sha256": "a24a9f5f0c72a423e1f3ce61890cc4e0112d1b1bf40910cef7d1d08084f853af"
       },
       "standalone": {
         "ready": true,
@@ -285,8 +285,8 @@
         "Shared fit/zoom/pan geometry in model.js with public-behavior tests."
       ],
       "integrity": {
-        "files": 5,
-        "sha256": "211031c42c7afc335585be72f9df2cafc9b07386a5f907c50b80c2d95a3dab7d"
+        "files": 6,
+        "sha256": "7974585975690e48a97d49d3861489454fccec5f47df8301baf3fd674ff82139"
       },
       "standalone": {
         "ready": false,

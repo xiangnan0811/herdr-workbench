@@ -27,6 +27,7 @@ Every component below was checked against its upstream repository on
 | workbench-tabs base | https://github.com/herdrdev/herdr-app | Herdr App 0.1.20, `mods/sheet-tabs` | Apache-2.0 | Herdr Desktop contributors |
 | Herdr layout format / native mods | https://github.com/herdrdev/herdr-app | 0.1.20 | Apache-2.0 | Herdr Desktop contributors |
 | repository-health | original work in this repository | 0.1.0 | Apache-2.0 | Copyright 2026 herdr-workbench contributors |
+| image-preview | original work in this repository | 1.0.0 | Apache-2.0 | Copyright 2026 herdr-workbench contributors |
 
 ## Apache-2.0 components
 

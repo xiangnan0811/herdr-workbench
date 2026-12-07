@@ -189,7 +189,7 @@ class PullRequests extends View {
     if (!ask || ask.at <= (this.askedAt ?? 0)) return;
     // Follow the space first, as the slower look does, so it can't cancel this load after.
     const sp = activeSpace();
-    const observed = this.gitBranch?.space === sp?.id ? this.gitBranch.branch : "";
+    const observed = sp && this.gitBranch && this.gitBranch.space === sp.id && this.gitBranch.folder === sp.folder ? this.gitBranch.branch : "";
     const key = spaceContextKey(sp, observed);
     if (key !== this.spaceKey) this.changeSpace(sp, key, cx);
     // A write in progress finishes first; the ask waits for the next look.
@@ -216,7 +216,8 @@ class PullRequests extends View {
     const token = ++this.gitBranchToken;
     this.gitBranchProbe = true;
     gitBranchFor(sp).then((branch) => {
-      if (token !== this.gitBranchToken) return;
+      const active = activeSpace();
+      if (token !== this.gitBranchToken || active?.id !== sp.id || active?.folder !== sp.folder) return;
       this.gitBranch = { space: sp.id, folder: sp.folder, branch: branch ?? "", at: Date.now() };
       const key = spaceContextKey(sp, this.gitBranch.branch);
       if (key !== this.spaceKey) this.changeSpace(sp, key, cx);
@@ -247,7 +248,7 @@ class PullRequests extends View {
       const shown = panelShown(layout(), "branch-pr");
       if (shown && !this.gitBranchProbe && Date.now() - (this.gitBranch?.at ?? 0) > BRANCH_PROBE_MS)
         this.probeGitBranch(sp, cx);
-      const observed = this.gitBranch?.space === sp?.id ? this.gitBranch.branch : "";
+      const observed = sp && this.gitBranch && this.gitBranch.space === sp.id && this.gitBranch.folder === sp.folder ? this.gitBranch.branch : "";
       const key = spaceContextKey(sp, observed);
       // Reopening the panel reads once, even when the branch and repository did
       // not change; a PR's checks and reviews may have moved on while it was hidden.

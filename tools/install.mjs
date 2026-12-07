@@ -7,9 +7,10 @@ import {
   VERSION,
   buildBranchPr,
   checkMods,
-  copyTree,
+  entryExists,
   fileHash,
   hashTree,
+  isRegularFile,
   loadManifest,
   makeTemp,
   mergeKeys,
@@ -18,7 +19,7 @@ import {
   resolveAppHome,
   rewriteKeyCommands,
   rewriteLayout,
-  rewriteModNames,
+  stageMod,
   statePath,
   themeEntries,
   themeTarget,
@@ -75,7 +76,8 @@ const manifest = loadManifest();
 const layout = themesOnly ? null : readJson(path.join(REPO_ROOT, manifest.layout.file));
 if (!themesOnly && !layout) throw new Error(`cannot read layout: ${path.join(REPO_ROOT, manifest.layout.file)}`);
 
-const appVersion = spawnSync("herdr-app", ["--version"], { encoding: "utf8" }).stdout?.trim();
+const appVersionCheck = spawnSync("herdr-app", ["--version"], { encoding: "utf8" });
+const appVersion = appVersionCheck.status === 0 ? appVersionCheck.stdout?.trim() : "";
 if (!appVersion) {
   console.error("herdr-app was not found on PATH. Install Herdr App 0.1.20 or newer first.");
   process.exit(1);
@@ -101,7 +103,7 @@ if (noThemes && !themesOnly && Object.keys(state?.themes ?? {}).length) {
 }
 
 const layoutTarget = themesOnly ? null : path.join(appHome, "layouts", `${layoutName}.json`);
-if (layoutTarget && fs.existsSync(layoutTarget)) {
+if (layoutTarget && entryExists(layoutTarget)) {
   throw new Error(`layout already exists and will not be overwritten: ${layoutTarget}. Choose --layout-name.`);
 }
 
@@ -117,7 +119,7 @@ const targets = [];
 if (!themesOnly) {
   for (const name of Object.keys(manifest.mods)) {
     const target = path.join(appHome, "mods", name);
-    if (!fs.existsSync(target)) {
+    if (!entryExists(target)) {
       targets.push({ name, target, existing: false });
       continue;
     }
@@ -159,7 +161,9 @@ if (!noThemes) {
   const themesDir = path.join(appHome, "themes");
   if (fs.existsSync(themesDir)) {
     for (const entry of fs.readdirSync(themesDir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith(".json")) takenThemes.add(entry.name.slice(0, -5));
+      if ((entry.isFile() || entry.isSymbolicLink()) && entry.name.endsWith(".json")) {
+        takenThemes.add(entry.name.slice(0, -5));
+      }
     }
   }
   for (const theme of themeEntries(manifest)) {
@@ -168,13 +172,13 @@ if (!noThemes) {
     const recorded = recordedThemes[theme.id];
     let target = recorded?.path ?? themeTarget(appHome, theme.id);
     let installedAs = recorded?.installedAs ?? theme.id;
-    if (!fs.existsSync(target)) {
+    if (!entryExists(target)) {
       themeActions.push({ ...theme, action: recorded ? "restore" : "install", target, installedAs });
       continue;
     }
-    const current = fileHash(target);
+    const current = isRegularFile(target) ? fileHash(target) : null;
     if (recorded) {
-      if (current !== recorded.integrity?.sha256) {
+      if (current === null || current !== recorded.integrity?.sha256) {
         themeActions.push({ ...theme, action: "keep-edited", target, installedAs });
       } else if (current === fileHash(theme.source)) {
         themeActions.push({ ...theme, action: "unchanged", target, installedAs });
@@ -183,7 +187,7 @@ if (!noThemes) {
       }
       continue;
     }
-    if (current === fileHash(theme.source)) {
+    if (current !== null && current === fileHash(theme.source)) {
       themeActions.push({ ...theme, action: "adopt", target, installedAs, adopted: true });
       continue;
     }
@@ -192,7 +196,7 @@ if (!noThemes) {
     }
     installedAs = uniqueModName(theme.id, takenThemes);
     target = themeTarget(appHome, installedAs);
-    if (fs.existsSync(target)) throw new Error(`theme rename target already exists: ${target}`);
+    if (entryExists(target)) throw new Error(`theme rename target already exists: ${target}`);
     themeActions.push({ ...theme, action: "install", target, installedAs });
   }
 }
@@ -229,19 +233,8 @@ try {
   if (!themesOnly) {
     const staged = [];
     for (const t of installedMods) {
-      const dest = path.join(staging, path.basename(t.target));
-      copyTree(t.source, dest);
-      if (Object.keys(renameMap).length) {
-        for (const rel of fs.readdirSync(dest, { recursive: true, withFileTypes: true })) {
-          if (!rel.isFile()) continue;
-          const file = path.join(rel.parentPath ?? rel.path, rel.name);
-          const buffer = fs.readFileSync(file);
-          if (buffer.includes(0)) continue;
-          const text = buffer.toString("utf8");
-          const next = rewriteModNames(text, renameMap);
-          if (next !== text) fs.writeFileSync(file, next, "utf8");
-        }
-      }
+      const dest = path.join(staging, "mods", path.basename(t.target));
+      stageMod(t.source, dest, renameMap);
       staged.push(dest);
     }
     if (!noCheck) {
@@ -258,18 +251,7 @@ try {
     fs.mkdirSync(path.join(appHome, "layouts"), { recursive: true });
     for (const t of installedMods) {
       const dest = path.join(appHome, "mods", path.basename(t.target));
-      copyTree(t.source, dest);
-      if (Object.keys(renameMap).length) {
-        for (const rel of fs.readdirSync(dest, { recursive: true, withFileTypes: true })) {
-          if (!rel.isFile()) continue;
-          const file = path.join(rel.parentPath ?? rel.path, rel.name);
-          const buffer = fs.readFileSync(file);
-          if (buffer.includes(0)) continue;
-          const text = buffer.toString("utf8");
-          const next = rewriteModNames(text, renameMap);
-          if (next !== text) fs.writeFileSync(file, next, "utf8");
-        }
-      }
+      stageMod(t.source, dest, renameMap);
     }
     writeJson(layoutTarget, rewriteLayout(layout, renameMap));
     if (!skipKeys && keysAction === "add") writeJson(keysFile, keys);
@@ -314,7 +296,7 @@ try {
 
   const layoutHash = themesOnly
     ? state?.layoutHash ?? null
-    : hashTree(path.dirname(layoutTarget)).perFile[path.basename(layoutTarget)];
+    : fileHash(layoutTarget);
   const record = {
     schema: 1,
     workbenchVersion: themesOnly && workbenchInstalled ? state.workbenchVersion ?? VERSION : VERSION,

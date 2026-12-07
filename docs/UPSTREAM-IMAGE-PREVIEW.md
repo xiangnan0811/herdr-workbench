@@ -95,13 +95,12 @@ hit test, not another image decoder.
   binary opened the same isolated layout and direct terminal-image preview.
 - Cache tests cover private 0700/0600 permissions, damaged image extensions,
   file-size and dimension refusal, atomic replacement, and run/identity naming.
-- Isolated GUI (separate `HERDR_APP_HOME`, debug binary, test layout):
-  Kitty `a=T` images with no path; double-click A and B opens the correct image;
-  scrolled history; partially visible image; pane/window resize; wheel zoom,
-  drag, Fit/1:1, Esc, close button. The native suite covers the text-cell
-  filter, not GUI word selection; GUI drag selection was observed and a
-  synthetic double-click on text did not visibly select it. No real project
-  screenshots were used.
+- Isolated GUI (separate `HERDR_APP_HOME`, debug and release binaries, test
+  layout): Kitty `a=T` images with no path; double-click A and B opens the
+  correct image; scrolled history; partially visible image; pane/window resize;
+  wheel zoom, drag, Fit/1:1, Esc, close button. Text double-click selected
+  `path` (verified by copy) on the release build; an earlier debug probe did
+  not visibly select synthetic text. No real project screenshots were used.
 - `herdr-app check` loads the Workbench consumer mod.
 - Not run: full upstream test suite, macOS/Windows, Wayland-native (the GUI probe
   used XWayland), a signed release, or a PR submission.

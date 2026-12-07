@@ -1,3 +1,5 @@
+diff --git a/mods/better-changes/git/model.js b/mods/better-changes/git/model.js
+index ec30a49..e559dd9 100644
 --- a/mods/better-changes/git/model.js
 +++ b/mods/better-changes/git/model.js
 @@ -1,7 +1,38 @@
@@ -40,9 +42,11 @@
  function parseNumstat(text) {
    // Filenames such as "constructor" and "__proto__" must be ordinary keys.
    const stats = Object.create(null);
+diff --git a/mods/better-changes/git/reads.js b/mods/better-changes/git/reads.js
+index 0b8fa58..d568675 100644
 --- a/mods/better-changes/git/reads.js
 +++ b/mods/better-changes/git/reads.js
-@@ -1,11 +1,19 @@
+@@ -1,12 +1,20 @@
  // Reading from Git, with no view state: each function takes a `git(args)` runner
  // and returns plain data. Nothing here fetches, so it all reads the last fetch.
 -import { changedFiles, parseLog, commitFiles, githubRepo } from "./model.js";
@@ -52,7 +56,7 @@
  const LOG_FORMAT = "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%s%x00%b%x1e";
  
  const lines = (text) => text.split("\n").filter(Boolean);
-+
+ 
 +// Every checkout Git has registered, in Git's order (the main worktree first).
 +// A prunable record is still returned so the UI can show it as unavailable.
 +export async function readWorktrees(git) {
@@ -60,12 +64,15 @@
 +  if (result.code !== 0) return [];
 +  return parseWorktrees(result.stdout);
 +}
- 
++
  export async function readStatus(git) {
    const status = await git([
+     "status",
+diff --git a/mods/better-changes/git/repository.js b/mods/better-changes/git/repository.js
+index 7d1c634..1b69a54 100644
 --- a/mods/better-changes/git/repository.js
 +++ b/mods/better-changes/git/repository.js
-@@ -9,6 +9,7 @@
+@@ -9,6 +9,7 @@ import {
    readBehind,
    readLog,
    readCommitFiles,
@@ -73,19 +80,18 @@
  } from "./reads.js";
  
  // Reads must not take optional index locks or start fsmonitor helpers.
-@@ -20,6 +21,30 @@
-   "diff.autoRefreshIndex=false",
+@@ -21,6 +22,30 @@ const READ_ONLY = [
  ];
  const BULK_PATHS = 200; // Per command, to stay under the system's argument limit.
-+
+ 
 +function normalizePath(path) {
 +  return String(path ?? "").replace(/\/+$/, "");
 +}
 +
-+function pathInside(path, folder) {
-+  const p = normalizePath(path);
-+  const f = normalizePath(folder);
-+  return Boolean(p && f && (f === p || f.startsWith(`${p}/`)));
++function pathInside(root, candidate) {
++  const r = normalizePath(root);
++  const c = normalizePath(candidate);
++  return Boolean(r && c && (c === r || c.startsWith(`${r}/`)));
 +}
 +
 +function activeTerminal() {
@@ -101,16 +107,31 @@
 +  const terminal = activeTerminal();
 +  return terminal ? `${terminal.tab}|${terminal.pane}|${terminal.cwd}` : "";
 +}
- 
++
  // The active terminal's folder, or the repository saved for our own diff tab,
  // since a mod pane has no terminal folder.
-@@ -44,14 +69,77 @@
+ function activeLocation() {
+@@ -44,16 +69,137 @@ function activeLocation() {
  export const gitMethods = {
    // ── Repository ────────────────────────────────────────────────────────────
  
 +  ensureChoiceState() {
 +    if (!this.repoChoices) this.repoChoices = new Map();
 +    if (!this.lastActive) this.lastActive = new Map();
++    if (this.pinCheck === undefined) this.pinCheck = null;
++    if (this.pinCheckToken === undefined) this.pinCheckToken = 0;
++  },
++
++  clearPinCheck(spaceId) {
++    if (spaceId && this.pinCheck?.spaceId !== spaceId) return;
++    this.pinCheck = null;
++    this.pinCheckToken = (this.pinCheckToken ?? 0) + 1;
++  },
++
++  isPinCheckPending() {
++    const space = spaces().find((s) => s.active);
++    if (!space || !this.pinCheck?.pending) return false;
++    return this.pinCheck.spaceId === space.id && this.pinCheck.signature === activeSignature();
 +  },
 +
    location() {
@@ -125,8 +146,8 @@
 +    const choice = space ? this.repoChoices.get(space.id) : null;
 +    if (choice?.path) return { cwd: choice.path, on: choice.on ?? space?.machine ?? null };
      return this.source ?? activeLocation();
-+  },
-+
+   },
+ 
 +  currentRepoChoice() {
 +    this.ensureChoiceState();
 +    const space = spaces().find((s) => s.active);
@@ -146,6 +167,7 @@
 +      on: this.on ?? space.machine ?? null,
 +    });
 +    this.lastActive.set(space.id, activeSignature());
++    this.clearPinCheck(space.id);
 +    this.repoMenuOpen = false;
 +    this.refresh(cx);
 +  },
@@ -156,33 +178,88 @@
 +    if (!space) return;
 +    this.repoChoices.delete(space.id);
 +    this.lastActive.delete(space.id);
++    this.clearPinCheck(space.id);
 +    this.repoMenuOpen = false;
 +    this.refresh(cx);
 +  },
 +
 +  // A manual worktree choice stays while the same terminal is there, or while
-+  // another terminal points inside that checkout. Any move to a different
-+  // checkout drops the pin; otherwise Stage/Commit could silently target the
-+  // worktree the person left. A mod tab has no terminal, so it keeps the pin.
-+  guardRepoChoice() {
++  // another terminal points inside the same Git checkout. When a changed
++  // signature stays under choice.path, verify the terminal's actual Git
++  // toplevel before accepting it so nested worktrees and submodules never stay
++  // pinned to the parent. Mutating actions wait while that check is in flight.
++  guardRepoChoice(cx) {
 +    this.ensureChoiceState();
 +    const space = spaces().find((s) => s.active);
 +    if (!space) return false;
 +    const choice = this.repoChoices.get(space.id);
-+    if (!choice) return false;
++    if (!choice) {
++      this.clearPinCheck(space.id);
++      return false;
++    }
 +    const terminal = activeTerminal();
 +    const signature = activeSignature();
 +    const previous = this.lastActive.get(space.id);
-+    this.lastActive.set(space.id, signature);
-+    if (terminal && previous !== undefined && previous !== signature && !pathInside(terminal.cwd, choice.path)) {
++    if (!terminal || previous === undefined || previous === signature) {
++      this.lastActive.set(space.id, signature);
++      this.clearPinCheck(space.id);
++      return false;
++    }
++    if (!pathInside(choice.path, terminal.cwd)) {
++      this.lastActive.set(space.id, signature);
 +      this.repoChoices.delete(space.id);
++      this.clearPinCheck(space.id);
 +      return true;
 +    }
++    if (
++      this.pinCheck?.pending &&
++      this.pinCheck.spaceId === space.id &&
++      this.pinCheck.signature === signature &&
++      this.pinCheck.choicePath === choice.path
++    ) {
++      return false;
++    }
++    if (!cx?.spawn) return false;
++    const token = ++this.pinCheckToken;
++    const on = choice.on ?? space.machine ?? null;
++    this.pinCheck = { spaceId: space.id, signature, choicePath: choice.path, token, pending: true };
++    cx.spawn(async (cx) => {
++      try {
++        const top = await this.git(["rev-parse", "--show-toplevel"], terminal.cwd, on);
++        if (this.pinCheckToken !== token) return;
++        const currentSpace = spaces().find((s) => s.active);
++        if (!currentSpace || currentSpace.id !== space.id) return;
++        if (activeSignature() !== signature) return;
++        if (this.repoChoices.get(space.id)?.path !== choice.path) return;
++        this.lastActive.set(space.id, signature);
++        const resolved = top.code === 0 ? normalizePath(top.stdout.trim()) : "";
++        if (resolved !== normalizePath(choice.path)) {
++          this.repoChoices.delete(space.id);
++          this.pinCheck = null;
++          this.refresh(cx);
++        }
++      } finally {
++        if (this.pinCheck?.token === token) this.pinCheck = null;
++        cx.notify();
++      }
++    });
 +    return false;
-   },
- 
++  },
++
    // Both folder and machine: the same path on two machines is two repositories.
-@@ -93,6 +181,7 @@
+   contextKey() {
+     return JSON.stringify(this.location());
+@@ -84,7 +230,8 @@ export const gitMethods = {
+         if (this.isCurrent(context)) this.error = error.message;
+       } finally {
+         this.loading = false;
+-        cx.notify();
++        if (!this.busy && !checking() && this.contextKey() !== this.context) this.refresh(cx);
++        else cx.notify();
+       }
+     });
+   },
+@@ -93,6 +240,7 @@ export const gitMethods = {
    startNewContext(context) {
      this.context = context;
      this.root = null;
@@ -190,7 +267,7 @@
      this.files = [];
      this.committed = null;
      this.path = null;
-@@ -119,14 +208,29 @@
+@@ -119,14 +267,29 @@ export const gitMethods = {
      const top = await this.git(["rev-parse", "--show-toplevel"], cwd, on);
      if (!this.isCurrent(context)) return;
      if (top.code !== 0) {
@@ -220,9 +297,43 @@
      const status = await readStatus(git);
      if (!this.isCurrent(context)) return;
      this.storeStatus(root, on, status);
+@@ -228,6 +391,7 @@ export const gitMethods = {
+   },
+ 
+   indexAction(action, path, cx) {
++    if (this.mode === "sidebar" && (this.guardRepoChoice(cx) || this.isPinCheckPending())) return;
+     if (!this.root || this.busy || this.contextKey() !== this.context) return;
+     const commands = path ? [this.indexArgs(action, path)] : this.bulkIndexCommands(action);
+     const root = this.root;
+@@ -319,6 +483,7 @@ export const gitMethods = {
+       !this.input ||
+       !this.root ||
+       this.busy ||
++      this.isPinCheckPending() ||
+       this.contextKey() !== this.context ||
+       (mode === "amend" && !this.hasHead)
+     )
+@@ -374,6 +539,7 @@ export const gitMethods = {
+       !this.root ||
+       this.busy ||
+       this.loading ||
++      this.isPinCheckPending() ||
+       this.conflicts ||
+       this.contextKey() !== this.context
+     )
+@@ -389,6 +555,7 @@ export const gitMethods = {
+   // Both use the index as it is, never `-a`. A failure keeps the draft, and a
+   // success keeps anything typed while it ran.
+   commit(cx) {
++    if (this.mode === "sidebar" && this.guardRepoChoice(cx)) return;
+     if (!this.canCommit()) return;
+     const { root, on, context } = this;
+     const draft = this.message;
+diff --git a/mods/better-changes/main.js b/mods/better-changes/main.js
+index 8a41892..72f691c 100644
 --- a/mods/better-changes/main.js
 +++ b/mods/better-changes/main.js
-@@ -63,6 +63,11 @@
+@@ -63,6 +63,13 @@ class BetterChanges extends View {
      if (this.mode === "sidebar") setShared("better-changes.diff-layout", this.diffLayout);
      this.menuOpen = false;
      this.menuFocus = cx.focus_handle();
@@ -231,17 +342,21 @@
 +    this.repoChoices = new Map();
 +    this.lastActive = new Map();
 +    this.worktrees = [];
++    this.pinCheck = null;
++    this.pinCheckToken = 0;
      this.closed = new Set();
      this.collapsed = new Set(savedCollapsed());
      this.files = [];
-@@ -176,6 +181,7 @@
+@@ -176,6 +183,7 @@ class BetterChanges extends View {
    }
  
    follow(cx) {
-+    if (this.mode === "sidebar") this.guardRepoChoice();
++    if (this.mode === "sidebar") this.guardRepoChoice(cx);
      const style = shared("better-changes.diff-layout");
      if (style && style !== this.diffLayout) {
        this.diffLayout = style;
+diff --git a/mods/better-changes/mod.json b/mods/better-changes/mod.json
+index 36c1fad..4df0023 100644
 --- a/mods/better-changes/mod.json
 +++ b/mods/better-changes/mod.json
 @@ -1,7 +1,7 @@
@@ -264,9 +379,11 @@
 +    }
    }
  }
+diff --git a/mods/better-changes/views/sidebar.js b/mods/better-changes/views/sidebar.js
+index 12a623a..2377de9 100644
 --- a/mods/better-changes/views/sidebar.js
 +++ b/mods/better-changes/views/sidebar.js
-@@ -12,6 +12,7 @@
+@@ -12,6 +12,7 @@ import {
    Panel,
    PanelHeader,
    HeaderTab,
@@ -274,7 +391,7 @@
    IconButton,
    TextButton,
    GroupHeader,
-@@ -32,6 +33,8 @@
+@@ -32,6 +33,8 @@ const VIEWS = [
    { id: "flat", label: "Flat", icon: "flat" },
    { id: "tree", label: "Tree", icon: "tree" },
  ];
@@ -283,7 +400,7 @@
  const LAYOUTS = [
    { id: "inline", label: "Inline", icon: "diff-inline" },
    { id: "split", label: "Side by side", icon: "diff-split" },
-@@ -74,6 +77,7 @@
+@@ -74,6 +77,7 @@ export const sidebarMethods = {
      if (this.mode === "diff") return this.renderDiff();
      return Panel({ id: "better-changes" })
        .child(this.renderHeader())
@@ -291,7 +408,7 @@
        .child(
          this.tab === "commit"
            ? this.selectedCommit
-@@ -106,8 +110,8 @@
+@@ -106,8 +110,8 @@ export const sidebarMethods = {
            .child(
              HeaderTab({
                id: "tab-commit",
@@ -302,12 +419,10 @@
                active: this.tab === "commit",
                onClick: (cx) => this.setTab("commit", cx),
              }),
-@@ -142,6 +146,85 @@
-     }
-     this.refreshSpinning = false;
+@@ -144,6 +148,85 @@ export const sidebarMethods = {
      cx.notify();
-+  },
-+
+   },
+ 
 +  repoLabel() {
 +    const path = this.currentRepoChoice()?.path ?? this.root;
 +    const current = this.worktrees.find((w) => w.path === path);
@@ -320,7 +435,7 @@
 +  // A worktree is a checkout, not a branch; the menu deliberately lists the
 +  // main checkout and every registered, accessible worktree separately.
 +  renderRepoSelector() {
-+    const worktrees = this.worktrees.filter((w) => !w.prunable);
++    const worktrees = this.worktrees.filter((w) => !w.prunable && !w.bare);
 +    if (worktrees.length < 2) return div();
 +    const choice = this.currentRepoChoice();
 +    const t = theme();
@@ -385,6 +500,8 @@
 +          ],
 +        }),
 +      );
-   },
- 
++  },
++
    renderMore() {
+     const option = (group, choice, selected, set) =>
+       MenuOption({

@@ -160,7 +160,7 @@ export const sidebarMethods = {
   // A worktree is a checkout, not a branch; the menu deliberately lists the
   // main checkout and every registered, accessible worktree separately.
   renderRepoSelector() {
-    const worktrees = this.worktrees.filter((w) => !w.prunable);
+    const worktrees = this.worktrees.filter((w) => !w.prunable && !w.bare);
     if (worktrees.length < 2) return div();
     const choice = this.currentRepoChoice();
     const t = theme();

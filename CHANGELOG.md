@@ -3,6 +3,63 @@
 All notable changes to this project are documented here.
 The format follows Keep a Changelog; versions use Semantic Versioning.
 
+## [0.4.1] - 2026-12-07
+
+Lifecycle hardening, upstream-mod correctness fixes, UI zoom/i18n alignment,
+and Gallery/maintenance validation updates.
+
+### Fixed
+
+- `tools/lib/workbench.mjs`, `tools/install.mjs`, `tools/update.mjs`, and
+  `tools/uninstall.mjs`: stage transformed mod trees before install/update merges
+  and `herdr-app check` verification (`HERDR_APP_HOME` forwarded and surfaced on
+  errors), align `rewriteModNames`/`rewriteKeyCommands` boundaries, exclude
+  runtime `.cache/` directories from integrity hashing, check
+  `herdr-app --version` exit status in preflight, reconcile newly added manifest
+  mods (such as `image-preview`) and missing installed folders during upgrades,
+  check symlinked and dangling-symlink targets via `lstat` across install,
+  update, and uninstall so externally linked dotfiles and broken links are
+  never overwritten or deleted without backup, preserve `branch-pr/bin/herdr-pr` on
+  `--no-build`/rebuild failure, clean up newly created folders on rollback, hash
+  `layoutTarget`/`keys.json` via `fileHash`, and rename conflicting mods under
+  `installedAs` cleanly.
+- `mods/better-changes`: fix `pathInside(choice.path, terminal.cwd)` argument
+  order, verify `git rev-parse --show-toplevel` on `terminal.cwd` before
+  accepting a changed terminal signature inside a pinned checkout (covering
+  nested worktrees, newly created worktrees, submodules, and cross-Space
+  returns) while gating `Stage`/`Commit` until resolution, and filter bare
+  worktrees in the selector; regenerated
+  `maintenance/patches/upstream/better-changes.patch`.
+- `mods/better-alerts`: declare `timeout` and `max` in `mod.schema.json` and
+  remove inaccurate command-palette claim in `SOURCE.md`; updated manifest and
+  `maintenance/patches/upstream/better-alerts.patch`.
+- `mods/better-files`: regenerate `maintenance/patches/upstream/better-files.patch`
+  from pinned upstream commit `35425e69d48` so `files/model.js` and
+  `views/viewer.js` are covered.
+- `mods/branch-pr`: reset `gitBranchToken`/`gitBranchProbe` on Space switch,
+  guard nullish `sp` accesses, and verify active Space/folder match on async git
+  branch probe completion; updated `maintenance/patches/upstream/branch-pr.patch`.
+- `mods/image-preview`: extract `i18n.js` defaulting UI labels/hints to English
+  with optional `props.language: "zh-CN"`, scale pointer and stage coordinates
+  by `settings().zoom`, and ignore `delta.y === 0` horizontal wheel events.
+- `mods/repository-health`: track `detached` in `parseStatus` so detached HEAD
+  keeps `branch: null`, report `(initial)` as `unborn`, wrap `localStorage` and
+  `nextCommand` execution safely, pass `--no-textconv`, guard async
+  `load`/`refresh`/`showStashDiff` against superseded requests and closed
+  views, and handle full-width `prunable：` colons.
+- `mods/workbench-tabs`: guard `savePanel` and `showPanel` timers against closed
+  views, check `existingGitGraphTab` before per-Space `openingGraphs`, and pass
+  `space: space.id` when opening Git Graph; regenerated
+  `maintenance/patches/upstream/workbench-tabs.patch`, `baseline.txt`, and
+  `full.diff`.
+- `maintenance/check-mods.mjs`, `tools/privacy-scan.mjs`,
+  `tools/local-trial.mjs`, and documentation: fail closed on `git log` errors in
+  `--history`, detect tracked `.cache/` or generated build artifacts, validate
+  layout/keys JSON and `RECIPE.md` mod coverage, isolate `--rehearse` under
+  `temp/mods/<name>`, read native baseline from `upstream-lock.json` with
+  shell-quoted launcher scripts and `shared.json` object guards, and sync
+  notices, recipes, reference configs, and compatibility docs.
+
 ## [0.4.0] - 2026-12-07
 
 Image Preview, with a minimal Herdr native API patch for direct terminal-image
@@ -162,6 +219,7 @@ Light-theme support, lifecycle hardening, and final GUI validation.
 - OMP and pi use dark themes here; Claude Code uses `auto`; Codex has a separate
   light desktop chrome theme. Their TUIs are not recolored by Workbench themes.
 
+[0.4.1]: https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.1
 [0.4.0]: https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.0
 [0.3.0]: https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.3.0
 

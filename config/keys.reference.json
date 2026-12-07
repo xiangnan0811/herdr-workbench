@@ -73,7 +73,7 @@
     "ctrl-insert": "terminal.copy",
     "shift-insert": "terminal.paste"
   },
-  "layout:main-mods": {
+  "layout:workbench": {
     "ctrl-alt-1": "workbench-tabs.show-files",
     "ctrl-alt-2": "workbench-tabs.show-changes",
     "ctrl-alt-3": "workbench-tabs.show-pr",

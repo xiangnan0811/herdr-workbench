@@ -25,20 +25,24 @@ not a copy of a Gallery mod.
   existing Files viewer but is intentionally not offered to this overlay.
 
 Formats are the ones Herdr's image decoder supports: PNG, JPEG, WebP, GIF, and
-BMP (GIF shows its first frame in this overlay). Images over 16384 px on a side
+BMP (GIF playback depends on the renderer; `image-preview` passes the copied
+file straight to `image()`). Images over 16384 px on a side
 or 40 megapixels are refused; file copies are capped at 16 MiB, the mod asset
 loader's per-file limit. The `1:1` view and `px` readout are logical-pixel
-values: at 150%/200% DPI, one image pixel uses 1.5/2 device pixels.
+values: at 150%/200% DPI, one image pixel uses 1.5/2 device pixels. The UI
+defaults to English (custom overlay callers can pass `{"language":"zh-CN"}` or
+`"zh"` in props; built-in terminal/Files/link triggers open in English).
 
 ## Requirements
 
 Direct terminal-image double-click needs a Herdr build with the
 `terminal_image_viewer` layout key and the `terminalImageFile` / `imageFile` Mod
 API. This repository pins Herdr App 0.1.20; the stock 0.1.20 build does **not**
-have those APIs. The Workbench installs safely there. The Files viewer still
-shows `Preview` for a supported local image, but opening it (or Ctrl+clicking
-an image path) displays the overlay's clear unsupported-version message. Do not
-report direct double-click as available on a build without the native API.
+have those APIs. The Workbench installs safely there: terminal double-click is
+unavailable, `Ctrl+click` passes back to Herdr's normal link handling, and the
+Files viewer still shows `Preview` for a supported local image and displays the
+overlay's unsupported-version message when opened. Do not report direct
+double-click as available on a build without the native API.
 
 The native patch is in
 [`maintenance/patches/upstream/image-preview.patch`](../maintenance/patches/upstream/image-preview.patch)

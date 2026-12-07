@@ -63,3 +63,10 @@ test("parses branches, stashes, and unpushed commits", () => {
   const unpushed = parseUnpushed("abc123\tsubject\n");
   assert.deepEqual(unpushed[0], { hash: "abc123", subject: "subject" });
 });
+
+test("parseStatus treats detached HEAD as null branch and keeps initial oid", () => {
+  const status = parseStatus("# branch.oid (initial)\0# branch.head (detached)\0");
+  assert.equal(status.head, "(initial)");
+  assert.equal(status.detached, true);
+  assert.equal(status.branch, null);
+});

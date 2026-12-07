@@ -39,10 +39,10 @@ test("RECIPE follows the official six-part Gallery order", () => {
   ]);
 });
 
-test("manifest, package, layout and notices agree on v0.4", () => {
+test("manifest, package, layout and notices agree on v0.4.1", () => {
   const manifest = json("maintenance/mods-manifest.json");
   const pkg = json("package.json");
-  assert.equal(pkg.version, "0.4.0");
+  assert.equal(pkg.version, "0.4.1");
   assert.equal(manifest.workbench.version, pkg.version);
   assert.equal(manifest.layout.keys, "keys.json");
   assert.equal(manifest.mods["workbench-tabs"].license, "Apache-2.0");
@@ -79,4 +79,28 @@ test("language selection is local, defaults to English, and falls back safely", 
   setLanguage("zh-CN");
   assert.equal(tr("Refresh", "刷新"), "刷新");
   setLanguage("en");
+});
+
+test("RECIPE lists all mods and better-alerts settings match its schema", () => {
+  const manifest = json("maintenance/mods-manifest.json");
+  const recipe = read("RECIPE.md");
+  for (const name of Object.keys(manifest.mods)) {
+    assert.match(recipe, new RegExp(`\`${name}\``), `${name} missing from RECIPE.md`);
+  }
+  const alertsMod = json("mods/better-alerts/mod.json");
+  const alertsSchema = json("mods/better-alerts/mod.schema.json");
+  const defined = Object.keys(alertsSchema.properties.settings.properties.alerts.properties);
+  for (const key of Object.keys(alertsMod.settings.alerts)) {
+    assert.equal(defined.includes(key), true, `better-alerts setting ${key} missing from mod.schema.json`);
+  }
+});
+
+test("image-preview language selection defaults to English and falls back safely", async () => {
+  const { normalizeLanguage, stringsFor } = await import("../mods/image-preview/i18n.js");
+  assert.equal(normalizeLanguage(undefined), "en");
+  assert.equal(normalizeLanguage("zh"), "zh-CN");
+  assert.equal(normalizeLanguage("zh-CN"), "zh-CN");
+  assert.equal(normalizeLanguage("ja"), "en");
+  assert.equal(stringsFor(undefined).fit, "Fit");
+  assert.equal(stringsFor("zh").fit, "适应");
 });

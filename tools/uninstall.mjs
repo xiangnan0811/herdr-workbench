@@ -2,8 +2,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  copyEntry,
+  entryExists,
   fileHash,
   hashTree,
+  isRealDirectory,
+  isRegularFile,
   readJson,
   removeTree,
   resolveAppHome,
@@ -54,12 +58,12 @@ const missing = [];
 const plan = [];
 
 for (const [name, entry] of Object.entries(state.mods ?? {})) {
-  if (!fs.existsSync(entry.path)) {
+  if (!entryExists(entry.path)) {
     missing.push(`mods:${name}`);
     continue;
   }
-  const current = hashTree(entry.path);
-  const edited = current.sha256 !== entry.integrity?.sha256;
+  const realDir = isRealDirectory(entry.path);
+  const edited = !realDir || hashTree(entry.path).sha256 !== entry.integrity?.sha256;
   if (edited && !force) {
     skipped.push({ name, reason: "edited after install" });
     plan.push(`keep   ${name} (edited after install; use --force to remove)`);
@@ -70,11 +74,11 @@ for (const [name, entry] of Object.entries(state.mods ?? {})) {
 }
 
 for (const [id, entry] of Object.entries(state.themes ?? {})) {
-  if (!fs.existsSync(entry.path)) {
+  if (!entryExists(entry.path)) {
     missing.push(`theme:${id}`);
     continue;
   }
-  const edited = fileHash(entry.path) !== entry.integrity?.sha256;
+  const edited = !isRegularFile(entry.path) || fileHash(entry.path) !== entry.integrity?.sha256;
   if (entry.adopted && !force) {
     skippedThemes.push({ id, reason: "adopted from an existing user theme" });
     plan.push(`keep   theme:${id} (adopted from an existing user theme; use --force to remove)`);
@@ -90,10 +94,10 @@ for (const [id, entry] of Object.entries(state.themes ?? {})) {
 }
 
 let removeLayout = false;
-if (state.layoutFile && !fs.existsSync(state.layoutFile)) missing.push(`layout:${state.layout}`);
-if (state.layoutFile && fs.existsSync(state.layoutFile)) {
-  const currentHash = hashTree(path.dirname(state.layoutFile)).perFile[path.basename(state.layoutFile)];
-  const edited = state.layoutHash && currentHash !== state.layoutHash;
+if (state.layoutFile && !entryExists(state.layoutFile)) missing.push(`layout:${state.layout}`);
+if (state.layoutFile && entryExists(state.layoutFile)) {
+  const realFile = isRegularFile(state.layoutFile);
+  const edited = !realFile || (state.layoutHash && fileHash(state.layoutFile) !== state.layoutHash);
   if (edited && !force) {
     skipped.push({ name: `layout:${state.layout}`, reason: "layout edited after install" });
     plan.push(`keep   layout:${state.layout} (edited after install; use --force to remove)`);
@@ -179,13 +183,14 @@ if (!removedMods.length && !removedThemes.length && !removeLayout && !removeKeys
 if (backup) {
   fs.mkdirSync(backupDir, { recursive: true });
   for (const { name, entry } of removedMods) {
-    fs.cpSync(entry.path, path.join(backupDir, "mods", name), { recursive: true });
+    copyEntry(entry.path, path.join(backupDir, "mods", path.basename(entry.path) || name));
   }
   fs.mkdirSync(path.join(backupDir, "themes"), { recursive: true });
   for (const { entry } of removedThemes) {
-    fs.copyFileSync(entry.path, path.join(backupDir, "themes", path.basename(entry.path)));
+    copyEntry(entry.path, path.join(backupDir, "themes", path.basename(entry.path)));
   }
-  if (removeLayout) fs.copyFileSync(state.layoutFile, path.join(backupDir, `layout-${state.layout}.json`));
+  if (removeLayout) copyEntry(state.layoutFile, path.join(backupDir, `layout-${state.layout}.json`));
+  if (removeKeys && fs.existsSync(keysFile)) fs.copyFileSync(keysFile, path.join(backupDir, "keys.json"));
   writeJson(path.join(backupDir, "state.json"), state);
   console.log(`\nBackup: ${backupDir}`);
 }
@@ -204,12 +209,12 @@ const remaining = {
   themes: { ...(state.themes ?? {}) },
 };
 for (const [name, entry] of Object.entries(remaining.mods)) {
-  if (!fs.existsSync(entry.path)) delete remaining.mods[name];
+  if (!entryExists(entry.path)) delete remaining.mods[name];
 }
 for (const [id, entry] of Object.entries(remaining.themes)) {
-  if (!fs.existsSync(entry.path)) delete remaining.themes[id];
+  if (!entryExists(entry.path)) delete remaining.themes[id];
 }
-if (removeLayout || (remaining.layoutFile && !fs.existsSync(remaining.layoutFile))) {
+if (removeLayout || (remaining.layoutFile && !entryExists(remaining.layoutFile))) {
   remaining.layout = null;
   remaining.layoutFile = null;
   remaining.layoutHash = null;

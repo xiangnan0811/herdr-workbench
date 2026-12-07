@@ -4,15 +4,20 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import * as herdr from "herdr";
+import { stringsFor } from "./i18n.js";
 import { actualView, clampPan, fitView, zoomAround, zoomCenter } from "./model.js";
 
 const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 16;
 const WHEEL_STEP = 0.0015;
 const BUTTON_STEP = 1.25;
-const SUPPORTED = "PNG、JPEG、WebP、GIF、BMP";
+const SUPPORTED = "PNG, JPEG, WebP, GIF, BMP";
 
-const baseName = (path) => String(path ?? "").replace(/[/\\]+$/, "").split(/[/\\]/).pop() || "图片";
+const baseName = (path, fallback) => String(path ?? "").replace(/[/\\]+$/, "").split(/[/\\]/).pop() || fallback;
+const zoom = () => {
+  const z = Number(herdr.settings?.()?.zoom);
+  return z > 0 ? z : 1;
+};
 
 function ActionButton({ id, label, tip, onClick, disabled = false, active = false, wide = false }) {
   const t = herdr.theme();
@@ -47,6 +52,7 @@ function ActionButton({ id, label, tip, onClick, disabled = false, active = fals
 export default class ImagePreview extends View {
   init(_props, cx) {
     this.p = herdr.props() ?? {};
+    this.s = stringsFor(this.p.language);
     this.path = null;
     this.width = Number(this.p.width) || 0;
     this.height = Number(this.p.height) || 0;
@@ -82,7 +88,7 @@ export default class ImagePreview extends View {
     };
     const show = (info) => {
       if (this.closed || request !== this.request) return;
-      if (!info?.path || !(info.width > 0) || !(info.height > 0)) return fail("图片数据不可用。");
+      if (!info?.path || !(info.width > 0) || !(info.height > 0)) return fail(this.s.unavailable);
       this.path = info.path;
       this.width = info.width;
       this.height = info.height;
@@ -92,30 +98,30 @@ export default class ImagePreview extends View {
       cx.notify();
     };
     if (p.mode === "terminal") {
-      if (typeof herdr.terminalImageFile !== "function") return fail("当前 Herdr 版本不支持终端图片预览。请升级到带图片预览的版本。");
+      if (typeof herdr.terminalImageFile !== "function") return fail(this.s.noTerminalApi);
       cx.spawn(async (cx) => {
         try {
           show(await herdr.terminalImageFile(p.pane, p.image, p.generation));
         } catch (error) {
-          fail(`无法读取终端图片：${error?.message ?? error}`);
+          fail(this.s.terminalReadFailed(error?.message ?? error));
         }
         if (!this.closed) cx.notify();
       });
     } else if (p.path) {
-      if (p.on) return fail("另一台机器上的图片无法在此预览，请在该机器上打开。");
-      if (typeof herdr.imageFile !== "function") return fail("当前 Herdr 版本不支持图片文件预览。");
+      if (p.on) return fail(this.s.remoteUnavailable);
+      if (typeof herdr.imageFile !== "function") return fail(this.s.noFileApi);
       cx.spawn(async (cx) => {
         try {
           const info = await herdr.imageFile(p.path, { on: p.on ?? null });
-          if (!info) fail(`不支持的图片格式（支持 ${SUPPORTED}）。`);
+          if (!info) fail(this.s.unsupportedFormat(SUPPORTED));
           else show(info);
         } catch (error) {
-          fail(`无法读取图片：${error?.message ?? error}`);
+          fail(this.s.fileReadFailed(error?.message ?? error));
         }
         if (!this.closed) cx.notify();
       });
     } else {
-      fail("没有可显示的图片。");
+      fail(this.s.noImage);
     }
   }
 
@@ -203,8 +209,8 @@ export default class ImagePreview extends View {
   }
 
   title() {
-    if (this.p.mode === "terminal") return "终端图片";
-    return baseName(this.p.path);
+    if (this.p.mode === "terminal") return this.s.terminalTitle;
+    return baseName(this.p.path, this.s.fallbackName);
   }
 
   stage() {
@@ -220,13 +226,19 @@ export default class ImagePreview extends View {
       .min_h(0)
       .overflow_hidden()
       .bg(t.canvas)
-      .on_size_change((size, cx) => this.resized(size.width, size.height, cx))
+      .on_size_change((size, cx) => {
+        const z = zoom();
+        this.resized(size.width / z, size.height / z, cx);
+      })
       .on_scroll_wheel((event, cx) => {
         cx.stop_propagation();
-        if (!shown) return;
-        const local = event.local_position ?? { x: this.stageWidth / 2, y: this.stageHeight / 2 };
         const delta = event.delta?.y || 0;
-        // GPUI reports a downward wheel as positive; up should magnify.
+        if (!shown || !delta) return;
+        const z = zoom();
+        const local = event.local_position
+          ? { x: event.local_position.x / z, y: event.local_position.y / z }
+          : { x: this.stageWidth / 2, y: this.stageHeight / 2 };
+        // GPUI reports an upward wheel as positive; magnify on positive delta.
         this.zoom(Math.exp(delta * WHEEL_STEP), local.x, local.y);
         cx.notify();
       })
@@ -243,7 +255,8 @@ export default class ImagePreview extends View {
         const pannableX = this.width * this.scale > this.stageWidth || Math.abs(this.panX) > 0.5;
         const pannableY = this.height * this.scale > this.stageHeight || Math.abs(this.panY) > 0.5;
         if (!pannableX && !pannableY) return;
-        this.drag = { x: event.position.x, y: event.position.y, panX: this.panX, panY: this.panY };
+        const z = zoom();
+        this.drag = { x: event.position.x / z, y: event.position.y / z, panX: this.panX, panY: this.panY };
         cx.stop_propagation();
       })
       .on_window_mouse_move((event, cx) => {
@@ -252,9 +265,10 @@ export default class ImagePreview extends View {
           this.drag = null;
           return;
         }
+        const z = zoom();
         this.mode = "manual";
-        this.panX = this.drag.panX + event.position.x - this.drag.x;
-        this.panY = this.drag.panY + event.position.y - this.drag.y;
+        this.panX = this.drag.panX + event.position.x / z - this.drag.x;
+        this.panY = this.drag.panY + event.position.y / z - this.drag.y;
         this.clamp();
         cx.notify();
       })
@@ -283,7 +297,7 @@ export default class ImagePreview extends View {
             .justify_center()
             .text_size(12)
             .text_color(t.dim)
-            .child("正在载入图片…"),
+            .child(this.s.loading),
         ),
       )
       .when(Boolean(this.error), (el) =>
@@ -295,7 +309,7 @@ export default class ImagePreview extends View {
             .gap(6)
             .items_center()
             .justify_center()
-            .child(div().text_size(13).font_medium().child("无法预览这张图片"))
+            .child(div().text_size(13).font_medium().child(this.s.errorHeading))
             .child(div().max_w(520).text_size(12).text_color(t.dim).child(this.error)),
         ),
       );
@@ -320,8 +334,8 @@ export default class ImagePreview extends View {
       .child(
         ActionButton({
           id: `${this.uid}-fit`,
-          label: "适应",
-          tip: "适应窗口（Fit）",
+          label: this.s.fit,
+          tip: this.s.fitTip,
           wide: true,
           active: this.mode === "fit",
           disabled: !shown,
@@ -335,7 +349,7 @@ export default class ImagePreview extends View {
         ActionButton({
           id: `${this.uid}-actual`,
           label: "1:1",
-          tip: "原始像素尺寸（100%）",
+          tip: this.s.actualTip,
           wide: true,
           active: this.mode === "actual",
           disabled: !shown,
@@ -349,7 +363,7 @@ export default class ImagePreview extends View {
         ActionButton({
           id: `${this.uid}-out`,
           label: "−",
-          tip: "缩小",
+          tip: this.s.zoomOutTip,
           disabled: !shown,
           onClick: (cx) => {
             this.step(1 / BUTTON_STEP);
@@ -361,7 +375,7 @@ export default class ImagePreview extends View {
         ActionButton({
           id: `${this.uid}-in`,
           label: "+",
-          tip: "放大",
+          tip: this.s.zoomInTip,
           disabled: !shown,
           onClick: (cx) => {
             this.step(BUTTON_STEP);
@@ -373,7 +387,7 @@ export default class ImagePreview extends View {
         ActionButton({
           id: `${this.uid}-close`,
           label: "×",
-          tip: "关闭（Esc）",
+          tip: this.s.closeTip,
           wide: true,
           onClick: () => herdr.closeOverlay(this.p.overlay),
         }),
@@ -412,7 +426,7 @@ export default class ImagePreview extends View {
           .border_color(t.border)
           .text_size(10.5)
           .text_color(t.dim)
-          .child("滚轮缩放 · 拖动移动 · 双击切换适应/1:1 · Esc 关闭"),
+          .child(this.s.footerHint),
       );
   }
 }

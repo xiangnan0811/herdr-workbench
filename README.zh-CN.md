@@ -7,9 +7,9 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 
 ![herdr-workbench 布局](preview.png)
 
-> **状态：** v0.4.0 新增 Image Preview：直接双击终端 Kitty 图片，或从 Files、
-> Ctrl+单击图片路径打开。参见
-> [GitHub Release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.0)
+> **状态：** v0.4.1 在 v0.4.0 Image Preview（直接双击终端 Kitty 图片，或从 Files、
+> Ctrl+单击图片路径打开）基础上加固了生命周期工具、缩放坐标与上游 Mod 边界行为。参见
+> [GitHub Release](https://github.com/xiangnan0811/herdr-workbench/releases/tag/v0.4.1)
 > 与[发布状态](#发布状态)。
 
 ## 核心能力
@@ -29,7 +29,7 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 
 ## 包含内容
 
-一个 `layouts/workbench.json`、12 个 Mod、6 个 Layout 快捷键、最小设置示例、
+一个 `layouts/workbench.json`、12 个 Mod、三款可选亮色主题、6 个 Layout 快捷键、最小设置示例、
 上游锁定与补丁、测试、CI，以及安装/更新/卸载工具。
 
 | 区域 | 能力 | Mod |
@@ -57,8 +57,9 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 
 ## 布局与快捷键
 
-左侧 320 px 侧栏、46 px Engineering Tab Bar、活动终端，以及默认隐藏的 368 px 右侧
-栈。通知浮层不占 pane。无标题栏，pane 间距 4 px。
+左侧 320 px 固定宽侧栏、46 px Engineering Tab Bar、活动终端，以及默认隐藏的 368 px 右侧
+栈。通知浮层不占 pane。无标题栏；Layout 中 `pane_gaps` 默认为 `off`（`config/settings.example.json`
+设为 `"4"` 以启用 4 px 间距）。
 
 `keys.json` 只包含 Layout 级配置：
 
@@ -220,13 +221,13 @@ node tools/uninstall.mjs
 
 ## 验证与兼容性
 
-**v0.4 声明支持：** Linux x86_64 + Herdr App 0.1.20。macOS、Windows/WSL、其他
+**v0.4.1 声明支持：** Linux x86_64 + Herdr App 0.1.20。macOS、Windows/WSL、其他
 Wayland 合成器以及 100%/150% 之外的缩放均为**未验证**；它们不是本次发布的阻塞项，
 但不得宣传为支持。
 
 本地实际证据：
 
-- `npm test`：54/54 通过（Gallery 原生流程、安装/卸载、缺少 Go、缺少 `gh` 的面板状态、语言回退、重写、哈希、解析器、主题结构/对比度/生命周期、图片预览模型）。
+- `npm test`：66/66 通过（Gallery 原生流程、安装/更新/卸载暂存与 `.cache/` / `lstat` 软链保护、`better-changes` pin 探测保护、缺少 Go、缺少 `gh` 的面板状态、语言回退、重写、哈希、解析器、主题结构/对比度/生命周期、图片预览模型）。
 - `npm run check`：12 个 Mod、Layout、快捷键、完整性、许可证和声明全部通过。
 - `node maintenance/check-mods.mjs --rehearse`：真实 `herdr-app 0.1.20` 检查 12 个 Mod。
 - 临时 Herdr 配置中的隔离安装/卸载，包括已存在 Mod、Layout 和全局快捷键。
@@ -253,7 +254,8 @@ keys.json                       6 个 Layout 快捷键
 config/settings.example.json    最小设置示例
 config/keys.reference.json      个人参考快捷键（不全局安装）
 config/settings.reference.json  个人参考设置
-maintenance/                    清单、锁定、检查、补丁、基线
+themes/                         三款可选亮色主题（wb-daylight / wb-linen / wb-mist）
+maintenance/                    清单、锁定、检查、补丁、原生补丁校验与基线
 third_party/                    上游许可证与声明
 tools/                          安装、更新、卸载、隐私扫描
 tests/                          Node 测试，含 Gallery 原生流程
@@ -269,26 +271,31 @@ docs/                           安全、兼容性、维护、回滚、隐私、
 
 ## 发布状态
 
-v0.4.0 是当前公开版本，仓库位于
-[`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench)。
-它保留 v0.2.0 的 Layout、v0.3.0 的三款可选亮色主题，并将 Image Preview 作为
-第 12 个 Mod 发布。直接双击终端图片需要 [`docs/IMAGE-PREVIEW.md`](docs/IMAGE-PREVIEW.md)
+v0.4.1 是当前公开版本，仓库位于
+[`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench)，
+并已通过 `herdr-layout` Topic 被 Herdr 官方 Gallery 收录。
+它保留 v0.2.0 的 Layout、v0.3.0 的三款可选亮色主题与 v0.4.0 的 Image Preview
+（内置触发默认英文，自定义调用方可通过 `props.language` 设为 `zh-CN`），并加固了
+安装/更新/卸载生命周期、UI 缩放坐标计算与多项 Mod 边界逻辑。
+直接双击终端图片需要 [`docs/IMAGE-PREVIEW.md`](docs/IMAGE-PREVIEW.md)
 中的可选原生补丁；正式版 0.1.20 可安全加载，但该手势不可用。与官方版并存的
 独立补丁版见 [`docs/LOCAL-TRIAL.md`](docs/LOCAL-TRIAL.md)。
-已通过 `herdr-layout` Topic 请求 Gallery 收录；Gallery 最多可能需要一小时展示，
-目前尚未独立确认。
 
-保留 `v0.1.0`、`v0.2.0` 标签与历史。后续变更应发布新版本，不移动已发布的标签。
+保留 `v0.1.0`、`v0.2.0`、`v0.3.0`、`v0.4.0` 与 `v0.4.1` 标签及历史。后续变更应发布新版本，
+不移动已发布的标签。
 
 ## 文档
 
 - [RECIPE.md](RECIPE.md) — Gallery 重建说明
 - [CHANGELOG.md](CHANGELOG.md)
 - [RELEASE_NOTES.md](RELEASE_NOTES.md)
+- [docs/IMAGE-PREVIEW.md](docs/IMAGE-PREVIEW.md)
+- [docs/UPSTREAM-IMAGE-PREVIEW.md](docs/UPSTREAM-IMAGE-PREVIEW.md)
 - [docs/SECURITY.md](docs/SECURITY.md)
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
 - [docs/MAINTENANCE.md](docs/MAINTENANCE.md)
 - [docs/ROLLBACK.md](docs/ROLLBACK.md)
 - [docs/PRIVACY.md](docs/PRIVACY.md)
 - [docs/REPOSITORY-HEALTH.md](docs/REPOSITORY-HEALTH.md)
+- [docs/LOCAL-TRIAL.md](docs/LOCAL-TRIAL.md)
 - [docs/RELEASE.md](docs/RELEASE.md)

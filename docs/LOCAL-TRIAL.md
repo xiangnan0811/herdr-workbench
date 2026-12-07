@@ -153,8 +153,9 @@ binary again; no official file was modified.
 - Closing a preview releases its `RenderImage`; the on-disk copy may remain for
   reuse until its age or the shared budget removes it.
 - Direct double-click still needs this patched binary. On stock Herdr 0.1.20 the
-  Workbench starts safely, but the gesture and Files `Preview` action report
-  that the native image API is unavailable.
+  Workbench starts safely: the terminal double-click gesture is unavailable,
+  `Ctrl+click` returns to Herdr's normal link handling, and the Files `Preview`
+  action reports that the native image API is unavailable.
 - Windows/WSL, GIF animation, and P2 actions are out of scope for this trial.
 
 ## If the build cannot find Zig

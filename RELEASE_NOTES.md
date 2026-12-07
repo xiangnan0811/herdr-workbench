@@ -1,41 +1,46 @@
-# herdr-workbench v0.4.0 — release notes
+# herdr-workbench v0.4.1 — release notes
 
 **Current release:** [xiangnan0811/herdr-workbench](https://github.com/xiangnan0811/herdr-workbench).
 
 ## What changed
 
-Version 0.4.0 adds Image Preview as the twelfth Workbench mod. It keeps the
-v0.2.0 layout, the v0.3.0 light themes, and the non-destructive installer.
+Version 0.4.1 is a maintenance and hardening release on top of v0.4.0
+(which added Image Preview as the twelfth mod alongside the v0.2.0 layout and
+v0.3.0 light themes).
 
 ### Highlights
 
-- **Direct terminal-image double-click.** Double-click a Kitty image already
-  rendered in a terminal, with no modifier and no file path. The hit test uses
-  the terminal's retained image placement, follows scrollback, partially visible
-  images, pane/window resize and DPI, and opens the topmost image when they
-  overlap.
-- **One preview overlay for every entry point.** Mouse-wheel zoom around the
-  pointer, drag to pan, Fit, 1:1, double-click Fit/1:1, Esc/× close, resolution
-  and zoom readout, transparent PNG rendering, theme colors, and focus/scroll
-  restoration on close.
-- **Image paths remain a useful fallback.** Better Files shows `Preview` for a
-  local image, and `Ctrl+click` on a recognized PNG/JPEG/WebP/GIF/BMP path uses
-  the same overlay.
-- **Opt-in native API.** The repository includes a minimal Herdr 0.1.20 patch
-  with `terminal_image_viewer`, a terminal double-click event,
-  `terminalImageFile`, and `imageFile`. Stock 0.1.20 still installs and starts;
-  direct double-click is unavailable there and is not claimed.
-- **Bounded, private cache.** Terminal encodes use a 256 MiB shared in-flight
-  budget, a 16 MiB per-image cap, a 128 MiB per-run target, and 8 worker slots.
-  Each app run uses its own locked `data/image-preview/run-<salt>/` folder, so one
-  live instance never sweeps another instance's copies; crash leftovers are
-  reclaimed safely and a normal quit removes its own run copies.
-- **Isolated local trial.** `tools/local-trial.mjs` builds and runs a separately
-  named patched Herdr binary with its own app home while reusing the existing
-  core and agent sessions. It never replaces the official binary.
-- **Reproducible native patch checks.** `maintenance/check-native-patch.mjs`
-  pins the upstream baseline, verifies every changed/new file is present, checks
-  a local source tree against the patch, and apply-checks a fresh clone in CI.
+- **Lifecycle installer, updater, and uninstaller hardening.** Installs and
+  upgrades now stage transformed mod trees before merging or running
+  `herdr-app check`, forward `HERDR_APP_HOME` reliably, exclude runtime `.cache/`
+  directories from integrity hashing, reconcile newly added manifest mods and
+  missing installed directories on update, guard symlinked and dangling-symlink
+  paths via `lstat` across install/update/uninstall without unbacked deletion,
+  preserve `branch-pr/bin/herdr-pr` on `--no-build` or rebuild failure, and clean
+  up created folders on rollback.
+- **Image Preview English default & DPI/zoom alignment.** `image-preview` now
+  defaults UI labels and hints to English while supporting
+  `props.language: "zh-CN"`, divides pointer and stage coordinates by
+  `settings().zoom` for zoomed UIs (verified at 125%), and ignores horizontal
+  wheel events where `delta.y === 0`.
+- **Mod & parser correctness across the workbench.**
+  - `better-changes`: fixed worktree containment path direction, probed
+    `git rev-parse --show-toplevel` on `terminal.cwd` before accepting a
+    changed signature under a pinned checkout (gating `Stage`/`Commit` while
+    pending), and filtered bare worktrees.
+  - `better-alerts`: added `timeout` and `max` to `mod.schema.json` and removed
+    an inaccurate palette entry claim in `SOURCE.md`.
+  - `branch-pr`: reset async probe state across Space switches, guarded nullish
+    space state, and verified active folder match on resolution.
+  - `repository-health`: fixed detached HEAD / unborn branch parsing, added
+    request-token/close guards, `--no-textconv`, and `localStorage` protection.
+  - `workbench-tabs`: prevented duplicate per-Space Git Graph tabs and guarded
+    panel timer callbacks on closed views.
+- **Maintenance, patch, and Gallery sync.** Regenerated upstream patches
+  (`better-alerts`, `better-alerts` manifest/docs, `better-changes`,
+  `better-files`, `branch-pr`, `workbench-tabs`), hardened `check-mods`,
+  `privacy-scan --history` (fail closed), and `local-trial.mjs`, and synced
+  notices, recipes, and compatibility documentation.
 
 ### Compatibility
 
@@ -78,15 +83,32 @@ replaced.
 
 ### Verification
 
-- 54/54 Node tests pass, including image-preview fit/zoom/pan/actual-size math.
+- 66/66 Node tests pass (including installer/updater/uninstaller lifecycle,
+  `.cache/` & `lstat` symlink protection, `better-changes` pin probe &
+  Stage/Commit gate, `repository-health` detached/unborn parsing, Gallery
+  checks, themes, and image-preview fit/zoom/pan math).
 - `npm run ci` passes: mod/layout/license checks, working-tree and Git-history
   privacy scans, and a fresh-clone apply-check of the pinned native patch.
 - `node maintenance/check-mods.mjs --rehearse` passes against Herdr 0.1.20.
-- The native suite passes **717 tests, 2 ignored**, including image hit testing,
-  cache ownership, source cropping, and mouse-event regression.
-- Isolated GUI evidence covers direct double-click without a path, two distinct
-  images, scrollback/partial images, Fit/1:1, wheel zoom, drag pan, Esc/close,
-  Files preview, and Ctrl+click image paths.
+- Isolated real-Herdr CLI lifecycle check passed against Herdr 0.1.20 and Go:
+  fresh install (building `herdr-pr`), `v0.3.0 -> pre-bump v0.4.0` upgrade with
+  `mods/better-files/.cache/` present and `--no-build`, follow-up `unchanged`
+  convergence, 8-mod conflict-rename `herdr-app check`, and clean uninstall.
+- Isolated `Xvfb` GUI checks passed with `errors: []`:
+  - Stock Herdr 0.1.20: Spaces, Files, Changes, Health, PR, single-tab Git Graph
+    guard, `better-config` (`Better Alerts 1.2.0`), and `image-preview` chrome.
+  - Patched `image-preview` Herdr build at app `zoom: 1.25`: unobstructed
+    `Repository Health`, English default and `zh-CN` (`props.language`)
+    rendering of fixture `a.png`, empty-state EN/zh-CN fallbacks, and live
+    Kitty terminal inline rendering + `xdotool` double-click opening the
+    `image-preview` overlay.
+- Carried forward from the v0.4.0 native/OS baseline (`docs/COMPATIBILITY.md`):
+  717-test native suite (2 ignored), wheel-zoom/drag-pan GUI interaction traces,
+  OS 150% `GPUI_X11_SCALE_FACTOR`, OMP session double-click, and isolated GNOME
+  Wayland 4K/150% window check. Pointer-zoom `settings().zoom` adjustment is
+  verified by formula alignment and Node math tests.
+- Not exercised in this release pass: live GitHub remote/PR network calls,
+  live audio playback, macOS, Windows/WSL, and real-desktop Wayland scales.
 
 ### Known limitations
 

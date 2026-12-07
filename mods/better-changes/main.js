@@ -68,6 +68,8 @@ class BetterChanges extends View {
     this.repoChoices = new Map();
     this.lastActive = new Map();
     this.worktrees = [];
+    this.pinCheck = null;
+    this.pinCheckToken = 0;
     this.closed = new Set();
     this.collapsed = new Set(savedCollapsed());
     this.files = [];
@@ -181,7 +183,7 @@ class BetterChanges extends View {
   }
 
   follow(cx) {
-    if (this.mode === "sidebar") this.guardRepoChoice();
+    if (this.mode === "sidebar") this.guardRepoChoice(cx);
     const style = shared("better-changes.diff-layout");
     if (style && style !== this.diffLayout) {
       this.diffLayout = style;
