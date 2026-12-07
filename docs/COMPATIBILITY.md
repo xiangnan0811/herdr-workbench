@@ -76,9 +76,10 @@ audited.
   (confirmed by copying it with Ctrl+Shift+C); a real mouse-capturing program
   received the SGR press/release events; damaged and 17 MiB files produced clear
   Chinese error overlays; 20 rapid open/close cycles raised RSS by ~128 KiB and
-  left a 48 KiB cache. Final release runs at 100% and simulated 150%
-  (`GPUI_X11_SCALE_FACTOR=1.5`, separate Xvfb) opened the correct A image from a
-  plain double-click. Earlier runs also covered scrolled history, a partially
+  left a 48 KiB cache. The final release was exercised at 100%; the immediately
+  preceding patch build (58f4, same layout and hit-test code) also opened the
+  correct A image at simulated 150% (`GPUI_X11_SCALE_FACTOR=1.5`, separate Xvfb).
+  Earlier runs also covered scrolled history, a partially
   visible image, pane/window resize, text dragging, Ctrl+click file mode, and
   the stock 0.1.20 safe start. No real project screenshots were used.
 
