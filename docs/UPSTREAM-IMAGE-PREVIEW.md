@@ -88,7 +88,7 @@ hit test, not another image decoder.
 ## Tests run
 
 - `cargo check --bin herdr-app` (with Zig 0.16.0 for ghostty-sys): pass.
-- `cargo test --bin herdr-app`: 716 passed, 0 failed, 2 ignored (718 total) (includes the 4
+- `cargo test --bin herdr-app`: 717 passed, 0 failed, 2 ignored (719 total) (includes the 4
   device-pixel/cell-pixel/topmost hit-test cases and multi-instance cache tests).
 - `cargo build --bin herdr-app`: pass.
 - `cargo build --release --bin herdr-app` (Zig 0.16.0): pass; the release

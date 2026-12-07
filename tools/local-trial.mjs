@@ -28,7 +28,10 @@ const prefix = path.resolve(value("--prefix", process.env.HERDR_IMAGE_PREFIX ?? 
 const binDir = path.resolve(value("--bin", process.env.HERDR_IMAGE_BIN ?? path.join(HOME, ".local", "bin")));
 const binary = path.join(prefix, "herdr-app");
 const launcher = path.join(binDir, "herdr-app-image-preview");
-const officialHome = path.join(HOME, ".config", "herdr-app");
+const configRoot = process.env.XDG_CONFIG_HOME
+  ? path.resolve(process.env.XDG_CONFIG_HOME)
+  : path.join(HOME, ".config");
+const officialHome = path.join(configRoot, "herdr-app");
 const baseline = "4db83ff8e282aa4fb2fbfb35b7b3b9b302dd525e";
 const patch = path.join(REPO_ROOT, "maintenance", "patches", "upstream", "image-preview.patch");
 
@@ -44,9 +47,17 @@ function run(program, argv, options = {}) {
   return result;
 }
 
+function samePath(a, b) {
+  try {
+    return fs.realpathSync(a) === fs.realpathSync(b);
+  } catch {
+    return path.resolve(a) === path.resolve(b);
+  }
+}
+
 function assertTrialHome() {
-  if (path.resolve(appHome) === path.resolve(officialHome)) {
-    fail("refusing to use the official ~/.config/herdr-app home; pass a separate --app-home");
+  if (samePath(appHome, officialHome)) {
+    fail(`refusing to use the official ${officialHome} home; pass a separate --app-home`);
   }
 }
 
@@ -156,7 +167,7 @@ function install() {
   if (!fs.existsSync(binary)) fail(`no patched binary at ${binary}; run build first`);
   fs.mkdirSync(appHome, { recursive: true });
   if (has("--copy-config")) copyConfig();
-  const env = { ...process.env, PATH: `${path.dirname(binary)}:${process.env.PATH ?? ""}` };
+  const env = { ...process.env, HERDR_APP_HOME: appHome, PATH: `${path.dirname(binary)}:${process.env.PATH ?? ""}` };
   run(process.execPath, [path.join(REPO_ROOT, "tools", "install.mjs"), "--app-home", appHome, "--create-home"], {
     cwd: REPO_ROOT,
     env,
@@ -169,7 +180,7 @@ function install() {
 
 function update() {
   assertTrialHome();
-  const env = { ...process.env, PATH: `${path.dirname(binary)}:${process.env.PATH ?? ""}` };
+  const env = { ...process.env, HERDR_APP_HOME: appHome, PATH: `${path.dirname(binary)}:${process.env.PATH ?? ""}` };
   run(process.execPath, [path.join(REPO_ROOT, "tools", "update.mjs"), "--app-home", appHome, "--apply"], {
     cwd: REPO_ROOT,
     env,
@@ -180,7 +191,7 @@ function update() {
 
 function uninstall() {
   assertTrialHome();
-  const env = { ...process.env, PATH: `${path.dirname(binary)}:${process.env.PATH ?? ""}` };
+  const env = { ...process.env, HERDR_APP_HOME: appHome, PATH: `${path.dirname(binary)}:${process.env.PATH ?? ""}` };
   run(process.execPath, [path.join(REPO_ROOT, "tools", "uninstall.mjs"), "--app-home", appHome], {
     cwd: REPO_ROOT,
     env,

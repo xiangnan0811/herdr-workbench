@@ -12,7 +12,7 @@ index 685f119..7bca25f 100644
  ttf-parser = "0.25"
  smallvec = "1"
 diff --git a/api/herdr.d.ts b/api/herdr.d.ts
-index f2fe5cf..5bdd15f 100644
+index f2fe5cf..6779484 100644
 --- a/api/herdr.d.ts
 +++ b/api/herdr.d.ts
 @@ -31,6 +31,34 @@ export function readTextFile(path: string, options?: { on?: string | null }): Pr
@@ -50,6 +50,17 @@ index f2fe5cf..5bdd15f 100644
  /** The agents people can start from a menu (entries with `run` in programs.json), most picked
   *  first, and whether each is installed: asked of the shell agents start in (on another machine,
   *  `on`, its login/interactive shell when supported), at most once a minute per machine.
+@@ -457,8 +485,8 @@ export interface OverlaySpec {
+   modal?: boolean;
+   /** "none": no border, rounded corners, shadow or background around it; the mod draws its own. */
+   frame?: "none";
+-  /** A window's name: it remembers where it was dropped and opens there next time; opening the
+-   *  same key again replaces the open one, in its place. */
++  /** A reusable name: opening the same key again replaces the open overlay. A window also
++   *  remembers where it was dropped and opens there next time. */
+   key?: string;
+   /** With `key`: the window also reopens on the next start (and when its layout shows again),
+    *  until it's closed. Only the window comes back: a mod keeps its own state (`shared`). */
 diff --git a/defaults/AGENTS.md b/defaults/AGENTS.md
 index 9db5374..6cd24d1 100644
 --- a/defaults/AGENTS.md
@@ -136,10 +147,10 @@ index 8f7b5c2..290ba85 100644
    `"focus"` from `nextCommand()` and focuses its own keyboard handle.
 diff --git a/src/image_preview.rs b/src/image_preview.rs
 new file mode 100644
-index 0000000..0857631
+index 0000000..b900010
 --- /dev/null
 +++ b/src/image_preview.rs
-@@ -0,0 +1,850 @@
+@@ -0,0 +1,860 @@
 +//! Files the image preview overlay can show.
 +//!
 +//! On Unix a per-run `owner` file is locked so one app instance never deletes
@@ -638,15 +649,22 @@ index 0000000..0857631
 +        .map_err(|e| format!("could not read the image size: {e}"))?;
 +    checked(width, height)?;
 +    let name = format!("file-{:016x}-{width}x{height}.{extension}", hash(&bytes));
-+    let copy = cache_dir().join(&name);
++    // Keep file copies inside this run's locked folder. A root-level copy was
++    // reusable across runs, but another run could prune it while this overlay
++    // was still loading. Per-run ownership makes that impossible; production
++    // creates the run in `cleanup_stale` before the first preview.
++    let (copy, path) = if let Some(run) = instance() {
++        let folder = run.dir.file_name().and_then(|name| name.to_str()).ok_or("the image cache has no run folder")?;
++        (run.dir.join(&name), relative(&format!("{folder}/{name}")))
++    } else {
++        (cache_dir().join(&name), relative(&name))
++    };
 +    if !loadable(&copy, None) {
 +        write_atomic(&copy, &bytes)?;
-+        prune(Some(&copy));
-+    } else {
-+        prune(Some(&copy));
 +    }
++    prune(Some(&copy));
 +    Ok(Some(ImageInfo {
-+        path: relative(&name),
++        path,
 +        width,
 +        height,
 +    }))
@@ -744,6 +762,9 @@ index 0000000..0857631
 +/// copies from app versions that had no per-run directory. File copies keep
 +/// their normal age-based retention. Called once before the main window opens.
 +pub fn cleanup_stale() {
++    // Create this run's locked folder before pruning so file copies have an
++    // owner from the first preview onward.
++    let _ = instance();
 +    cleanup_stale_at(&cache_dir());
 +}
 +
@@ -1426,7 +1447,7 @@ index 0bcc60e..d9db197 100644
 +    }
 +}
 diff --git a/src/vt.rs b/src/vt.rs
-index 14c1416..037c2fe 100644
+index 14c1416..5572ec0 100644
 --- a/src/vt.rs
 +++ b/src/vt.rs
 @@ -1033,22 +1033,74 @@ impl Vt {
@@ -1514,8 +1535,38 @@ index 14c1416..037c2fe 100644
      /// Feeds one mouse step of a selection gesture (cell + pixel position in the grid).
      /// Applies the resulting selection; a plain click clears it.
      pub fn select(&mut self, step: Select, col: u16, row: u16, x: f32, y: f32, cell_w: f32, height: f32) {
+@@ -2837,6 +2889,29 @@ mod tests {
+         assert!(reply.contains("i=7") && reply.contains("OK"), "{reply:?}");
+     }
+ 
++    #[test]
++    fn kitty_source_crop_uses_stride_and_row_order() {
++        use base64::Engine;
++        let mut pixels = Vec::new();
++        for y in 0..4u8 {
++            for x in 0..8u8 {
++                pixels.extend([x * 10, y * 10, 0, 200 + x + y]);
++            }
++        }
++        let data = base64::engine::general_purpose::STANDARD.encode(pixels);
++        let mut vt = Vt::new(20, 5);
++        vt.write(format!("\x1b_Ga=T,f=32,s=8,v=4,i=7;{data}\x1b\\").as_bytes());
++        let (w, h, bgra) = vt.image_bgra(7, [2, 1, 3, 2]).unwrap();
++        assert_eq!((w, h), (3, 2));
++        assert_eq!(
++            &bgra[..],
++            &[
++                0, 10, 20, 203, 0, 10, 30, 204, 0, 10, 40, 205, 0, 20, 20, 204, 0, 20, 30, 205, 0, 20,
++                40, 206,
++            ]
++        );
++    }
++
+     #[test]
+     fn kitty_direct_placement_offsets_apply_in_device_pixels() {
+         let mut vt = Vt::new(20, 5);
 diff --git a/src/window.rs b/src/window.rs
-index 6ee39e0..304432d 100644
+index 6ee39e0..456845e 100644
 --- a/src/window.rs
 +++ b/src/window.rs
 @@ -420,6 +420,9 @@ struct Overlay {
@@ -1611,7 +1662,18 @@ index 6ee39e0..304432d 100644
      /// The layout's notification mod (`"toast"` on the root), else the shipped `toast`.
      fn toast_mod(&self) -> &str {
          let requested = self.chrome.toast.as_deref().unwrap_or("toast");
-@@ -4257,6 +4311,16 @@ impl AppWindow {
+@@ -4233,7 +4287,9 @@ impl AppWindow {
+             Some("window") => OverlayKind::Window,
+             _ => OverlayKind::Dialog,
+         };
+-        let key = spec.get("key").and_then(Value::as_str).filter(|k| !k.is_empty() && kind == OverlayKind::Window).map(str::to_owned);
++        // A key names one reusable overlay. Windows keep their place; dialogs
++        // use it for replacement without persistence.
++        let key = spec.get("key").and_then(Value::as_str).filter(|k| !k.is_empty() && kind != OverlayKind::Toast).map(str::to_owned);
+         // One window per name: opening it again replaces it, in its place.
+         let mut place = key.as_deref().and_then(movable::place_of);
+         if let Some(k) = &key
+@@ -4257,6 +4313,16 @@ impl AppWindow {
          if !props.is_object() {
              props = json!({});
          }
@@ -1628,7 +1690,7 @@ index 6ee39e0..304432d 100644
          props["overlay"] = json!(id);
          let num = |k: &str, d: f32| spec.get(k).and_then(Value::as_f64).map_or(d, |v| v as f32);
          let bundled_toast = kind == OverlayKind::Toast && name == "toast";
-@@ -4318,6 +4382,7 @@ impl AppWindow {
+@@ -4318,6 +4384,7 @@ impl AppWindow {
              place,
              key: key.clone(),
              frame: spec.get("mod").and_then(Value::as_str).is_some_and(|m| m.starts_with("frame-")),
@@ -1636,7 +1698,7 @@ index 6ee39e0..304432d 100644
          });
          if let Some(k) = &key {
              if spec.get("keep").and_then(Value::as_bool) == Some(true) {
-@@ -5953,6 +6018,7 @@ fn dock(root: &mut Node, block: Node, place: &str, wrapper_id: String) {
+@@ -5953,6 +6020,7 @@ fn dock(root: &mut Node, block: Node, place: &str, wrapper_id: String) {
      let mut old = std::mem::replace(root, Node::new("", Kind::Row { children: vec![] }));
      let toast = old.toast.take();
      let terminal_menu = old.terminal_menu.take();
@@ -1644,7 +1706,7 @@ index 6ee39e0..304432d 100644
      let link_handlers = std::mem::take(&mut old.link_handlers);
      let options = old.options.take();
      let children = if first { vec![block, old] } else { vec![old, block] };
-@@ -5960,6 +6026,7 @@ fn dock(root: &mut Node, block: Node, place: &str, wrapper_id: String) {
+@@ -5960,6 +6028,7 @@ fn dock(root: &mut Node, block: Node, place: &str, wrapper_id: String) {
      wrapper.options = options;
      wrapper.toast = toast;
      wrapper.terminal_menu = terminal_menu;

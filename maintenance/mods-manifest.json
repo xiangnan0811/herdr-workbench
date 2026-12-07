@@ -170,7 +170,7 @@
       ],
       "integrity": {
         "files": 37,
-        "sha256": "b08348624f90cf284d0191a4390f9f4694b3a527f430103cff5de8225813aa55"
+        "sha256": "6cb9b5474f647d3536ade4e254fe5c2d3bf6130806439086094db01ffb82ce66"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -286,7 +286,7 @@
       ],
       "integrity": {
         "files": 5,
-        "sha256": "6fd9101571d5a216cd4c1a8ff0ad655c836f2c9898d9bbf622879428038c1229"
+        "sha256": "211031c42c7afc335585be72f9df2cafc9b07386a5f907c50b80c2d95a3dab7d"
       },
       "standalone": {
         "ready": false,

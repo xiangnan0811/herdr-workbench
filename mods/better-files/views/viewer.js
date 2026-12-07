@@ -2,7 +2,7 @@
 // belongs in the code editor it can open.
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex, Editor, EditorState, Scrollbar, v_virtual_list } from "gpui-base";
-import { appHome, closeOverlay, exec, focused, layout, openOverlay, panes, readTextFile, setShared, shared, theme, window } from "herdr";
+import { appHome, exec, focused, layout, openOverlay, panes, readTextFile, setShared, shared, theme, window } from "herdr";
 import {
   baseName,
   buildRows,
@@ -489,17 +489,15 @@ export const viewerMethods = {
   openImagePreview() {
     const file = this.file;
     if (!file || file.on || !isPreviewImage(file.path)) return;
-    const prior = shared("image-preview.open");
-    if (prior) closeOverlay(prior);
-    const opened = openOverlay({
+    openOverlay({
       mod: "image-preview",
       kind: "dialog",
+      key: "image-preview-file",
       frame: "none",
       width: 0.94,
       height: 0.9,
       props: { mode: "file", path: file.path, on: null, from: "files" },
     });
-    setShared("image-preview.open", opened);
   },
 
   // Another machine's file isn't on this one to load.

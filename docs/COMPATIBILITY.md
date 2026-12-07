@@ -8,7 +8,7 @@ Version 0.3.0 was built and tested on 2026-12-05/06. Only the rows marked
 | Item | Value | Status |
 | --- | --- | --- |
 | Herdr App | 0.1.20 | Validated: live checks, isolated preview, staged install, real `herdr-app check` |
-| Herdr App + Image Preview native patch | 0.1.20 base `4db83ff`, patch head `0290c26`, separate worktree | Validated: release build, isolated GUI, `cargo check`, full 716-passed native suite (2 ignored), patch checker |
+| Herdr App + Image Preview native patch | 0.1.20 base `4db83ff`, patch head `15b13aa`, separate worktree | Validated: release build, isolated GUI, `cargo check`, full 717-passed native suite (2 ignored), patch checker |
 | Image Preview on stock 0.1.20 | no native image API | Validated safe start and layout load with the mod present; direct terminal-image double-click unavailable by design |
 | OS | Linux x86_64 | Validated |
 | Display | X11 / Xvfb `:98` for the preview | Validated for screenshot capture only |

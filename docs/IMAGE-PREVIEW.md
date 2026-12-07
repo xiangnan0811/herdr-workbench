@@ -96,10 +96,12 @@ fixtures only.
   Writes use a 3 s in-flight grace, the folder is 0700, copies are 0600, and an
   encode that would exceed 16 MiB is aborted by its writer instead of being
   written to disk first. At most 256 MiB of decoded terminal bitmaps can be in
-  encode at once; if eight large previews are already loading, the next reports
-  a clear retry message instead of allocating another copy. Opening a new
+  encode at once. Two 40 MP previews exceed that byte budget, so the second
+  reports a clear retry message instead of allocating another copy. Opening a new
   terminal picture closes the previous native preview, and file/link opens
-  close the previous file preview through the `image-preview.open` shared id.
+  replace the previous file preview through the native `image-preview-file`
+  dialog key. The key lives in the window's overlay list, not in persisted
+  shared state, so it cannot close an overlay left over from another app run.
   A displayed 40 MP preview still decodes to about 150 MiB in the renderer;
   that retained decode is outside the encode reservation and is bounded by
   keeping at most one terminal and one file preview open. Nothing is uploaded.
