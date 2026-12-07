@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "place": "none",
+  "title": "Image Preview",
+  "link_handlers": [
+    { "kind": "file", "pattern": "(?i)\\.(png|jpe?g|webp|gif|bmp)$" }
+  ]
+}

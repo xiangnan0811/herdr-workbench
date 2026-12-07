@@ -12,7 +12,7 @@ patches, screenshots, tags, and Git history.
 - Real project names, repository paths, branches, and agent session records.
 - Authentication data, tokens, API keys, SSH keys, and shell history.
 - Herdr runtime state, SQLite databases, caches, logs, and backups.
-- Generated `gpui-kit.d.ts` and `jsconfig.json` (about 9 MB across 11 mods).
+- Generated `gpui-kit.d.ts` and `jsconfig.json` (about 9 MB across 12 mods).
 - The built `branch-pr` helper binary (about 4.8 MB); only Apache-2.0 source is vendored.
 - Unlicensed third-party code from `herdr-omp-auto-tabs`.
 

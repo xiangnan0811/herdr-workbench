@@ -165,11 +165,12 @@
       "sourceDoc": "mods/better-files/SOURCE.md",
       "installFolder": "mods/better-files",
       "localChanges": [
-        "Input fields use the theme background as fill and the theme input color as a border, so light-theme placeholders and text stay readable."
+        "Input fields use the theme background as fill and the theme input color as a border, so light-theme placeholders and text stay readable.",
+        "Image viewer adds a Preview action that opens the shared image-preview overlay."
       ],
       "integrity": {
         "files": 37,
-        "sha256": "266f968d2f1ae0e56c5a2402085ceb518e087a97f12ea0c6f2ed59f4c2edbd18"
+        "sha256": "b08348624f90cf284d0191a4390f9f4694b3a527f430103cff5de8225813aa55"
       },
       "upstream": {
         "repo": "munza/herdr-mods",
@@ -269,6 +270,29 @@
         "dependsOnLayout": false,
         "dependsOnOtherMods": false,
         "note": "Read-only; no imports from workbench mods. Can be published as a separate Gallery mod with its own preview and RECIPE."
+      }
+    },
+    "image-preview": {
+      "version": "1.0.0",
+      "kind": "original",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2026 herdr-workbench contributors",
+      "sourceDoc": "mods/image-preview/SOURCE.md",
+      "installFolder": "mods/image-preview",
+      "localChanges": [
+        "Original preview overlay for terminal kitty images and local image files.",
+        "Runtime capability detection for Herdr builds without terminalImageFile/imageFile.",
+        "Shared fit/zoom/pan geometry in model.js with public-behavior tests."
+      ],
+      "integrity": {
+        "files": 5,
+        "sha256": "6fd9101571d5a216cd4c1a8ff0ad655c836f2c9898d9bbf622879428038c1229"
+      },
+      "standalone": {
+        "ready": false,
+        "dependsOnLayout": false,
+        "dependsOnOtherMods": false,
+        "note": "Requires a Herdr build with imageFile and terminalImageFile plus the terminal_image_viewer layout key; stock 0.1.20 loads the mod but the preview is disabled."
       }
     }
   },

@@ -53,12 +53,16 @@ test("rewriteLayout renames mod ids and leaves native mods alone", () => {
       { id: "better-changes" },
     ],
     preview: "mods/better-changes/preview.svg",
+    terminal_image_viewer: "better-changes",
+    link_handlers: ["better-changes", "sheet-side"],
   };
   const out = rewriteLayout(layout, { "better-changes": "better-changes-workbench" });
   assert.equal(out.children[0].content.mod, "better-changes-workbench");
   assert.equal(out.children[1].content.mod, "sheet-side");
   assert.equal(out.children[2].id, "better-changes-workbench");
   assert.equal(out.preview, "mods/better-changes-workbench/preview.svg");
+  assert.equal(out.terminal_image_viewer, "better-changes-workbench");
+  assert.deepEqual(out.link_handlers, ["better-changes-workbench", "sheet-side"]);
 });
 
 test("rewriteKeyCommands follows a renamed command owner", () => {

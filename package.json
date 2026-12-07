@@ -14,7 +14,8 @@
     "privacy": "node tools/privacy-scan.mjs",
     "install:dry": "node tools/install.mjs --dry-run",
     "integrity": "node maintenance/refresh-integrity.mjs",
-    "ci": "npm test && npm run check && npm run privacy && node tools/privacy-scan.mjs --history",
-    "privacy:history": "node tools/privacy-scan.mjs --history"
+    "ci": "npm test && npm run check && npm run privacy && node tools/privacy-scan.mjs --history && node maintenance/check-native-patch.mjs --fetch",
+    "privacy:history": "node tools/privacy-scan.mjs --history",
+    "check:native-patch": "node maintenance/check-native-patch.mjs"
   }
 }

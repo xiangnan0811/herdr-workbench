@@ -28,7 +28,7 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 
 ## 包含内容
 
-一个 `layouts/workbench.json`、11 个 Mod、6 个 Layout 快捷键、最小设置示例、
+一个 `layouts/workbench.json`、12 个 Mod、6 个 Layout 快捷键、最小设置示例、
 上游锁定与补丁、测试、CI，以及安装/更新/卸载工具。
 
 | 区域 | 能力 | Mod |
@@ -37,6 +37,7 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 | Spaces | 同名 Space 消歧、目录/分支标签 | `better-sidebar` |
 | Tab bar | Files、Changes、PR、Health、Graph、Hide | `workbench-tabs` |
 | Files | 仓库文件树、查看器、打开/定位 | `better-files` |
+| 图片 | 终端内嵌图片与图片路径预览，支持缩放、拖拽、Fit/1:1 | `image-preview` |
 | Changes | Worktree 选择、pin/follow、历史、拆分 diff、暂存/提交 | `better-changes` |
 | PR / CI | PR、检查、讨论、文件、worktree | `branch-pr` |
 | Graph | 提交图、引用、仓库选择、Fetch | `git-graph` |
@@ -45,7 +46,10 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 | Config | Herdr 与 Mod 设置编辑器 | `better-config` |
 | Alerts | 有界桌面通知队列 | `better-alerts` |
 
-原生 `sheet-side` 和 `sheet-pane` 随 Herdr 提供，不复制进仓库。精确上游 commit、
+`image-preview` 的终端双击入口需要带 `terminalImageFile` 与
+`terminal_image_viewer` 的 Herdr 构建（本仓库提供独立原生补丁）；正式版
+0.1.20 可安全加载；Files 的 `Preview` 按钮会保留并在打开时明确报告缺少
+`imageFile` 能力，Ctrl+单击图片路径则交回系统处理。精确上游 commit、
 本地修改、许可证和完整性哈希见
 [`maintenance/mods-manifest.json`](maintenance/mods-manifest.json)，每个 Mod 另有
 `SOURCE.md`。
@@ -80,7 +84,7 @@ Agents，并随时打开 Files、Changes、PR、Health 和 Git Graph，不需要
 Gallery Agent 读取 [`RECIPE.md`](RECIPE.md) 和文件后：
 
 1. 将 `layouts/workbench.json` 复制到 Herdr 配置的 `layouts/`。
-2. 将 `mods/` 下 11 个目录复制到配置的 `mods/`。
+2. 将 `mods/` 下 12 个目录复制到配置的 `mods/`。
 3. 只把 `keys.json` 中的 `layout:workbench` 合并进现有 `keys.json`。
 4. 对每个 Mod 运行 `herdr-app check`，再切换 Layout。
 
@@ -221,9 +225,9 @@ Wayland 合成器以及 100%/150% 之外的缩放均为**未验证**；它们不
 
 本地实际证据：
 
-- `npm test`：47/47 通过（Gallery 原生流程、安装/卸载、缺少 Go、缺少 `gh` 的面板状态、语言回退、重写、哈希、解析器、主题结构/对比度/生命周期）。
-- `npm run check`：11 个 Mod、Layout、快捷键、完整性、许可证和声明全部通过。
-- `node maintenance/check-mods.mjs --rehearse`：真实 `herdr-app 0.1.20` 检查 11 个 Mod。
+- `npm test`：54/54 通过（Gallery 原生流程、安装/卸载、缺少 Go、缺少 `gh` 的面板状态、语言回退、重写、哈希、解析器、主题结构/对比度/生命周期、图片预览模型）。
+- `npm run check`：12 个 Mod、Layout、快捷键、完整性、许可证和声明全部通过。
+- `node maintenance/check-mods.mjs --rehearse`：真实 `herdr-app 0.1.20` 检查 12 个 Mod。
 - 临时 Herdr 配置中的隔离安装/卸载，包括已存在 Mod、Layout 和全局快捷键。
 - 仅保留 fake `herdr-app` 的 PATH 下验证缺少 Go 的安装路径。
 - 在不含 `gh`/OMP 的 PATH、`--no-build` 和无效字体设置下隔离启动：工作台正常打开，
@@ -243,7 +247,7 @@ GitHub Actions 已配置测试、完整性、许可证、工作树和历史隐�
 
 ```text
 layouts/workbench.json          Gallery Layout
-mods/                           11 个 Mod 源码
+mods/                           12 个 Mod 源码
 keys.json                       6 个 Layout 快捷键
 config/settings.example.json    最小设置示例
 config/keys.reference.json      个人参考快捷键（不全局安装）
@@ -266,7 +270,8 @@ docs/                           安全、兼容性、维护、回滚、隐私、
 
 v0.3.0 是当前公开版本，仓库位于
 [`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench)。
-它保留 v0.2.0 的 Layout 和 11 个 Mod，并新增三款可选亮色主题。
+它保留 v0.2.0 的 Layout，现含 11 个已发布 Mod；Image Preview 是本分支新增、
+尚未发布的第 12 个 Mod。另有三款可选亮色主题。
 已通过 `herdr-layout` Topic 请求 Gallery 收录；Gallery 最多可能需要一小时展示，
 目前尚未独立确认。
 

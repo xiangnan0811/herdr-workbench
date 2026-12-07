@@ -18,6 +18,12 @@ non-destructive install, update, and removal tooling.
   move between repositories.
 - **One-key engineering panels.** `Ctrl+Alt+1`–`4` open Files, Changes, PR, and
   Health; `Ctrl+Alt+5` opens Git Graph; `Ctrl+Alt+0` hides the review stack.
+- **Pictures where the work is.** Double-click a terminal's Kitty image (no
+  path required) to zoom, pan, and inspect it; Files and `Ctrl+click` on an
+  image path open the same overlay. Direct terminal double-click needs a Herdr
+  build with the Image Preview native API; stock 0.1.20 starts safely but the
+  gesture is unavailable; opening Files' `Preview` reports that the native image
+  API is missing, and Ctrl+click stays with Herdr's normal link handling.
 - **Full Git workspace inspection.** See every worktree, local and remote-tracking
   branch, stash, upstream, ahead/behind count, and unpushed commit before you
   clean up.
@@ -32,7 +38,7 @@ non-destructive install, update, and removal tooling.
 
 ## What is included
 
-One `layouts/workbench.json`, eleven mods, three optional light themes, six
+One `layouts/workbench.json`, twelve mods, three optional light themes, six
 layout shortcuts, a small settings example, upstream pins, patches, tests, CI,
 and install/update/uninstall tools.
 
@@ -42,6 +48,7 @@ and install/update/uninstall tools.
 | Workspaces | Spaces with same-name disambiguation and folder/branch labels | `better-sidebar` |
 | Tabs | Engineering tab bar and palette: Files, Changes, PR, Health, Graph, Hide | `workbench-tabs` |
 | Files | Repository tree, viewer, open/reveal actions | `better-files` |
+| Images | Terminal image and image-path preview with zoom, pan, Fit/1:1 | `image-preview` |
 | Changes | Worktree selector, pin/follow, history, split diff, stage/commit | `better-changes` |
 | PR / CI | PRs, checks, conversations, files, worktrees | `branch-pr` |
 | Graph | Commit graph, refs, repository picker, fetch action | `git-graph` |
@@ -103,7 +110,7 @@ Node.js 20+. The layout itself needs no npm install, build step, or download.
 The Gallery agent reads [`RECIPE.md`](RECIPE.md) and the files, then:
 
 1. Copies `layouts/workbench.json` to the Herdr config's `layouts/`.
-2. Copies the eleven folders under `mods/` to the config's `mods/`.
+2. Copies the twelve folders under `mods/` to the config's `mods/`.
 3. Merges the `layout:workbench` section from `keys.json` into the existing
    `keys.json`.
 4. Runs `herdr-app check` on each mod and switches the layout.
@@ -280,12 +287,12 @@ be described as supported.
 
 Actual local evidence:
 
-- `npm test`: 47/47 tests passing (Gallery flow, install/uninstall, missing Go,
+- `npm test`: 54/54 tests passing (Gallery flow, install/uninstall, missing Go,
   language fallback, linking, hashes, parsers, theme structure/contrast/lifecycle,
-  privacy-adjacent checks).
-- `npm run check`: all 11 mods, layout, keys, integrity, licenses, and notices.
+  image preview math, privacy-adjacent checks).
+- `npm run check`: all 12 mods, layout, keys, integrity, licenses, and notices.
 - `node maintenance/check-mods.mjs --rehearse`: real `herdr-app 0.1.20` check on
-  all 11 mods.
+  all 12 mods.
 - Isolated install/uninstall in a temporary Herdr home, including an existing
   mod, existing layout, and global keys.
 - Isolated launch with `gh` and OMP absent, no helper build, and nonexistent
@@ -316,7 +323,7 @@ history privacy scans in `.github/workflows/ci.yml`.
 
 ```text
 layouts/workbench.json          the Gallery layout
-mods/                           eleven mods, source only
+mods/                           twelve mods, source only
 keys.json                       six layout-scoped shortcuts
 config/settings.example.json    minimal settings example
 config/keys.reference.json      personal reference keys (not installed globally)
@@ -330,7 +337,7 @@ maintenance/
   patches/upstream/             per-mod diffs from the pinned upstream
   workbench-tabs/               baseline and full diff
 third_party/                    upstream license and notice texts
-tools/                          install, update, uninstall, privacy scan
+tools/                          install, update, uninstall, privacy scan, local trial
 tests/                          Node tests, including Gallery native flow
 docs/                           security, compatibility, maintenance, rollback, privacy
 .github/workflows/ci.yml        Linux CI
@@ -347,7 +354,11 @@ project is a behavioral reference only; no code from it is included.
 
 v0.3.0 is the current public release at
 [`xiangnan0811/herdr-workbench`](https://github.com/xiangnan0811/herdr-workbench).
-It keeps the v0.2.0 layout and eleven mods, and adds three optional light themes.
+It keeps the v0.2.0 layout and mods, and adds three optional light themes.
+Image Preview is an unreleased addition on this branch; see
+[`docs/IMAGE-PREVIEW.md`](docs/IMAGE-PREVIEW.md) for its native API requirement.
+For the separately named patched build that can be used beside the official
+app, see [`docs/LOCAL-TRIAL.md`](docs/LOCAL-TRIAL.md).
 The `herdr-layout` topic requests Gallery listing; the Gallery may take up to an
 hour to show it and has not been independently confirmed yet.
 
@@ -365,4 +376,5 @@ as a new version rather than moving a published tag.
 - [docs/ROLLBACK.md](docs/ROLLBACK.md)
 - [docs/PRIVACY.md](docs/PRIVACY.md)
 - [docs/REPOSITORY-HEALTH.md](docs/REPOSITORY-HEALTH.md)
+- [docs/LOCAL-TRIAL.md](docs/LOCAL-TRIAL.md)
 - [docs/RELEASE.md](docs/RELEASE.md)

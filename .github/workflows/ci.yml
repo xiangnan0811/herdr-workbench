@@ -28,3 +28,5 @@ jobs:
         run: npm run privacy
       - name: Scan Git history for private data
         run: npm run privacy:history
+      - name: Check the native patch against its pinned upstream
+        run: node maintenance/check-native-patch.mjs --fetch

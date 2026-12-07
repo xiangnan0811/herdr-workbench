@@ -3,6 +3,67 @@
 All notable changes to this project are documented here.
 The format follows Keep a Changelog; versions use Semantic Versioning.
 
+## [Unreleased]
+
+Image Preview, with a minimal Herdr native API patch for direct terminal-image
+double-click.
+
+### Added
+
+- `image-preview` mod: zoom around the pointer, drag to pan, Fit, 1:1,
+  double-click Fit/1:1 toggle, Esc/× close, resolution and zoom readout, theme
+  colors, and transparent PNG rendering.
+- Direct double-click on a terminal's Kitty image, with no path and no modifier,
+  using the terminal's retained upload. The hit test follows scrollback,
+  partially visible images, pane/window resize, and DPI; the topmost placement
+  wins in an overlap.
+- Files panel `Preview` action for local images, and `Ctrl+click` on detected
+  PNG/JPEG/WebP/GIF/BMP paths through `link.js`. Both use the same overlay.
+- Herdr 0.1.20 upstream patch
+  (`maintenance/patches/upstream/image-preview.patch`): opt-in
+  `terminal_image_viewer` layout key, double-click event, `terminalImageFile`,
+  and `imageFile`. Draft and compatibility notes in
+  `docs/UPSTREAM-IMAGE-PREVIEW.md`.
+- Generated image protocol fixtures under `tests/fixtures/image-preview/`.
+- `tests/image-preview.test.mjs` for fit/zoom/pan/actual-size math.
+- Private, multi-instance-safe preview cache: each app run holds an OS lock in
+  its own `data/image-preview/run-<salt>/` folder, so another live instance's
+  copies are never swept; unlocked crash leftovers are removed at startup. The
+  cache is 0700/0600 on Unix, terminal copies expire after 15 min, file copies
+  after 1 hour, with a 128 MiB per-run target and header validation. Another
+  live run is counted but never swept; each run trims only its own copies.
+- Terminal-image encodes reserve a shared 256 MiB budget; when full, a new
+  preview reports a retry message instead of allocating another full copy. An
+  encode that would exceed 16 MiB is aborted by its writer before it fills the
+  cache folder. Repeated terminal double-clicks reuse one overlay (a different
+  picture replaces it); file/link previews also replace the previous file
+  preview.
+- The large-image pixel copy uses one bulk row copy per row instead of one
+  per-pixel append, and the 16 MiB encode cap is enforced while writing.
+- `tools/local-trial.mjs` builds and runs a separately named patched Herdr
+  instance with its own App Home, while reusing the existing core and agents;
+  see `docs/LOCAL-TRIAL.md`.
+- `maintenance/check-native-patch.mjs` pins the native baseline, checks that
+  every patched file (including the new source file) is present, verifies a
+  local source tree exactly matches the patch, and can apply-check a fresh
+  depth-1 clone with `--fetch`. It is part of `npm run ci`.
+
+### Changed
+
+- `layouts/workbench.json` opts into the image viewer and image link handler.
+- `better-files` adds a `Preview` button to its local image viewer.
+- Manifest and mod-count checks include the twelfth mod.
+
+### Compatibility
+
+- On stock Herdr 0.1.20 the Workbench still installs and starts; direct
+  terminal double-click is unavailable. Files still shows `Preview` for a
+  supported image and opening it explains the missing native API; Ctrl+click
+  returns the path to Herdr's normal link handling. Direct double-click must
+  not be claimed on that build.
+- The native patch is not applied by the normal installer. It was built in a
+  separate worktree with an isolated app home; no running Herdr was replaced.
+
 ## [0.3.0] - 2026-12-06
 
 Light-theme support, lifecycle hardening, and final GUI validation.

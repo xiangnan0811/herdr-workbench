@@ -45,7 +45,7 @@ const manifest = loadManifest();
 if (manifest.workbench?.version !== VERSION) {
   fail(`package.json version ${VERSION} does not match manifest ${manifest.workbench?.version}`);
 }
-if (Object.keys(manifest.mods).length !== 11) fail(`expected 11 mods, found ${Object.keys(manifest.mods).length}`);
+if (Object.keys(manifest.mods).length !== 12) fail(`expected 12 mods, found ${Object.keys(manifest.mods).length}`);
 
 for (const [name, spec] of Object.entries(manifest.mods)) {
   const dir = path.join(REPO_ROOT, "mods", name);
@@ -112,7 +112,10 @@ const visit = (value) => {
   if (value && typeof value === "object") {
     for (const [key, child] of Object.entries(value)) {
       if (key === "mod" && typeof child === "string") layoutMods.add(child);
-      else visit(child);
+      else if (key === "terminal_image_viewer" && typeof child === "string") layoutMods.add(child);
+      else if (key === "link_handlers" && Array.isArray(child)) {
+        for (const entry of child) if (typeof entry === "string") layoutMods.add(entry);
+      } else visit(child);
     }
   }
 };

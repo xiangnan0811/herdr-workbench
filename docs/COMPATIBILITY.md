@@ -8,12 +8,14 @@ Version 0.3.0 was built and tested on 2026-12-05/06. Only the rows marked
 | Item | Value | Status |
 | --- | --- | --- |
 | Herdr App | 0.1.20 | Validated: live checks, isolated preview, staged install, real `herdr-app check` |
+| Herdr App + Image Preview native patch | 0.1.20 base `4db83ff`, patch head `0290c26`, separate worktree | Validated: release build, isolated GUI, `cargo check`, full 716-passed native suite (2 ignored), patch checker |
+| Image Preview on stock 0.1.20 | no native image API | Validated safe start and layout load with the mod present; direct terminal-image double-click unavailable by design |
 | OS | Linux x86_64 | Validated |
-| Display | X11 / Xvfb `:99` for the preview | Validated for screenshot capture only |
+| Display | X11 / Xvfb `:98` for the preview | Validated for screenshot capture only |
 | Node.js | 24.18.0 | Validated (`node --test`, tools) |
 | Go | 1.27.4 | Helper build validated; the installation path with **no Go** is tested |
 | `gh` | 2.106.1 | Present; no-`gh` PATH launch tested; live PR data **not** exercised |
-| OMP | 19.4.4 | Present; parser and no-OMP launch tested; no live OMP session |
+| OMP | 19.4.5 | Present; live OMP session displayed an inline image whose double-click opened the preview |
 | Light themes | `wb-daylight`, `wb-linen`, `wb-mist` | Validated: final palette, Settings Light list, GUI/CLI switch, per-layout light/dark, hot reload, Linen restart, Paper/Graphite regression |
 | Wayland | GNOME, 4K @ 150% | Validated for one isolated window; other scales/compositors not validated |
 | Font | Maple Mono NF CN | Installed; nonexistent configured families fell back in an isolated launch |
@@ -27,14 +29,15 @@ audited.
 
 ## What was actually run
 
-- `npm test`: **47 tests passed** (Gallery native install/collision flow,
+- `npm test`: **54 tests passed** (Gallery native install/collision flow,
   install/uninstall safety, missing Go, missing-`gh` panel state, English/Chinese
   fallback, rewriting, key merge, hashing, generated-file exclusion, title/Health
-  parsers, theme structure/contrast/lifecycle).
-- `npm run check`: 11 mods, layout references, key section, manifest, license
+  parsers, theme structure/contrast/lifecycle, and image preview fit/zoom/pan).
+- `npm run check`: 12 mods, layout references, key section, manifest, license
   and notice presence, and integrity hashes.
 - `node maintenance/check-mods.mjs --rehearse`: real `herdr-app 0.1.20` check on
-  all 11 mods; all passed.
+  all 12 mods; all passed. The stock check cannot exercise the missing native
+  image API; the patched build was checked separately.
 - Install/uninstall test: temporary app home with an existing mod, existing
   layout, and global keys; all preserved.
 - Missing-Go install: PATH containing only a fake `herdr-app`; installation
@@ -66,6 +69,19 @@ audited.
   opened, Files/PR/Health rendered, and `herdr-app status` reported no errors;
   font loading logged fallback warnings only.
 
+- Image Preview GUI (patched Herdr 0.1.20, isolated `HERDR_APP_HOME`, final
+  release binary): synthetic Kitty `a=T` images with no path; plain double-click
+  on A and B opened the matching image; wheel zoom around the pointer, drag pan,
+  Fit/1:1, Esc and close all rendered; a text double-click selected `path`
+  (confirmed by copying it with Ctrl+Shift+C); a real mouse-capturing program
+  received the SGR press/release events; damaged and 17 MiB files produced clear
+  Chinese error overlays; 20 rapid open/close cycles raised RSS by ~128 KiB and
+  left a 48 KiB cache. Final release runs at 100% and simulated 150%
+  (`GPUI_X11_SCALE_FACTOR=1.5`, separate Xvfb) opened the correct A image from a
+  plain double-click. Earlier runs also covered scrolled history, a partially
+  visible image, pane/window resize, text dragging, Ctrl+click file mode, and
+  the stock 0.1.20 safe start. No real project screenshots were used.
+
 ## What was not run
 
 - Go removed from PATH during the GUI launch (the helper was intentionally not
@@ -77,6 +93,20 @@ audited.
   not apply the query filter.
 - macOS, Windows/WSL, and display scales other than 100%/150%; other Wayland
   compositors and multi-monitor/HiDPI combinations.
+- Image Preview multi-pane cross-talk (A08) and a broad corrupt/oversized fuzz
+  matrix (A18) beyond the tested damaged/oversized cases; GIF animation is not
+  implemented (first frame only). A terminal preview replaces the previous
+  terminal preview, and file/link previews replace the previous file preview,
+  so there is no side-by-side preview comparison.
+- Native multi-instance cache protection is Unix-only; on Windows/macOS two
+  app runs can delete each other's unlocked run folders after the creation
+  grace. The Linux trial does not exercise that path.
+- Stock Herdr 0.1.20 direct terminal-image double-click, because the event and
+  Mod API do not exist there; only safe degradation was exercised. File-mode
+  preview also needs the native `imageFile` host call, so it is unavailable on
+  stock builds.
+- Post-review overlay id/drag-guard changes were covered by model tests and a
+  source review but not re-run through the GUI after the final app shutdown.
 - Full OMP/Codex/Claude Code TUI palettes. Their local configs were inspected
   read-only and a real pi screen was reused from phase 1; OMP and pi are set to
   dark themes, Claude Code is `auto`, and Codex has a separate light desktop

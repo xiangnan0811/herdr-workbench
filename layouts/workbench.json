@@ -4,6 +4,10 @@
     "name": "main",
     "version": "0.1.20"
   },
+  "terminal_image_viewer": "image-preview",
+  "link_handlers": [
+    "image-preview"
+  ],
   "options": {
     "pane_gaps": {
       "kind": "choice",

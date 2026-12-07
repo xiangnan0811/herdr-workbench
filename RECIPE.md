@@ -106,9 +106,9 @@ Programs used at runtime: `git` for Changes, Health, Graph, and sidebar branch l
 
 ## Done when
 
-1. `npm test` passes and `npm run check` reports all 11 mods with matching integrity.
+1. `npm test` passes and `npm run check` reports all 12 mods with matching integrity.
 2. In a clean checkout, `node maintenance/check-mods.mjs --rehearse` passes each mod against Herdr 0.1.20, or the same checks pass in a throwaway `HERDR_APP_HOME`.
-3. A fresh install into an empty config creates `layouts/workbench.json`, all 11 mod folders, and only the `layout:workbench` key section without touching another layout, mod, or key.
+3. A fresh install into an empty config creates `layouts/workbench.json`, all 12 mod folders, and only the `layout:workbench` key section without touching another layout, mod, or key.
 4. An install next to an existing `workbench-tabs` folder with `--on-conflict rename` leaves the original untouched, installs a namespaced copy, and rewrites every layout, asset, and key command reference.
 5. Selecting the layout shows the spaces list, the agent inbox, the Engineering tab bar, the active terminal, and a hidden right stack; Files, Changes, PR, Health, Graph, and Hide all respond.
 6. Changes and Health read a Git repository and do not modify it. Health's snapshot/compare path works. Branch PR without `gh`/helper shows an unavailable state while the other panels stay usable.

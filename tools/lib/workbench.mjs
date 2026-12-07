@@ -219,6 +219,9 @@ export function rewriteLayout(layout, renameMap) {
       for (const [key, child] of Object.entries(value)) {
         if (key === "mod" && typeof child === "string" && renameMap[child]) out[key] = renameMap[child];
         else if (key === "id" && typeof child === "string" && renameMap[child]) out[key] = renameMap[child];
+        else if (key === "terminal_image_viewer" && typeof child === "string" && renameMap[child]) out[key] = renameMap[child];
+        else if (key === "link_handlers" && Array.isArray(child))
+          out[key] = child.map((entry) => (typeof entry === "string" && renameMap[entry] ? renameMap[entry] : walk(entry)));
         else out[key] = walk(child);
       }
       return out;

@@ -45,8 +45,20 @@ test("install and uninstall leave an existing mod, layout and keys alone", () =>
       "--on-conflict", "rename",
       "--no-build",
     ], env);
-    assert.match(install, /Installed 11 mods/);
+    assert.match(install, /Installed 12 mods/);
+    assert.equal(fs.existsSync(path.join(app, "mods", "image-preview", "main.js")), true);
     assert.equal(fs.existsSync(path.join(app, "layouts", "workbench-test.json")), true);
+    const installed = JSON.parse(fs.readFileSync(path.join(app, "layouts", "workbench-test.json"), "utf8"));
+    assert.equal(installed.terminal_image_viewer, "image-preview");
+    assert.ok(installed.link_handlers?.includes("image-preview"));
+    const second = spawnSync(process.execPath, [
+      path.join(REPO_ROOT, "tools/install.mjs"),
+      "--app-home", app,
+      "--layout-name", "workbench-test",
+      "--no-build", "--no-check", "--skip-keys",
+    ], { cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, ...env } });
+    assert.notEqual(second.status, 0);
+    assert.match(`${second.stdout}${second.stderr}`, /already recorded/);
     assert.equal(fs.existsSync(path.join(app, "mods", "better-changes-workbench", "main.js")), true);
     const keys = JSON.parse(fs.readFileSync(path.join(app, "keys.json"), "utf8"));
     assert.equal(keys.global["alt-1"], "space.select:1");

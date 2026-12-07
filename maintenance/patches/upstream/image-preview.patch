@@ -1,0 +1,1654 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 685f119..7bca25f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -24,7 +24,7 @@ gpui-base = { path = "vendor/gpui-kit/crates/base" }
+ anyhow = "1"
+ async-channel = "2"
+ base64 = "0.22"
+-image = { version = "0.25", default-features = false, features = ["png", "tiff", "bmp"] }
++image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "tiff", "bmp"] }
+ png = "0.17"
+ ttf-parser = "0.25"
+ smallvec = "1"
+diff --git a/api/herdr.d.ts b/api/herdr.d.ts
+index f2fe5cf..5bdd15f 100644
+--- a/api/herdr.d.ts
++++ b/api/herdr.d.ts
+@@ -31,6 +31,34 @@ export function readTextFile(path: string, options?: { on?: string | null }): Pr
+  * Rejects on a stale snapshot; existing files are replaced atomically. */
+ export function writeTextFile(path: string, text: string, expected: string | null): Promise<null>;
+ 
++/** A terminal image written where `image(path)` can load it. */
++export interface PreviewImage {
++  /** Relative to `appHome()`, with `/` separators. */
++  path: string;
++  /** Full pixels, not the placement's size on screen. */
++  width: number;
++  height: number;
++}
++
++/**
++ * Copies a terminal's retained Kitty image under `appHome()` for
++ * `image()`, resolving with its path and size, or null once the terminal no
++ * longer holds that upload, or when it is too large (over 16384 px on a side
++ * or 40 megapixels). `pane` and the image id/generation are the
++ * `terminal_image_viewer` props a terminal image double-click opens the viewer
++ * with. Rejects when the image cannot be encoded, its PNG copy exceeds 16 MiB,
++ * or 256 MiB of preview bitmaps are already reserved by other previews.
++ */
++export function terminalImageFile(pane: string, image: number, generation: number): Promise<PreviewImage | null>;
++
++/**
++ * Copies a local PNG, JPEG, WebP, GIF or BMP under `appHome()` for `image()`,
++ * resolving with its path and full pixel size, or null when the format is not
++ * one of those. Rejects if the file cannot be read or is over 16 MiB / 40 MP.
++ * `on`: another machine is refused (the overlay draws on this one).
++ */
++export function imageFile(path: string, options?: { on?: string | null }): Promise<PreviewImage | null>;
++
+ /** The agents people can start from a menu (entries with `run` in programs.json), most picked
+  *  first, and whether each is installed: asked of the shell agents start in (on another machine,
+  *  `on`, its login/interactive shell when supported), at most once a minute per machine.
+diff --git a/defaults/AGENTS.md b/defaults/AGENTS.md
+index 9db5374..6cd24d1 100644
+--- a/defaults/AGENTS.md
++++ b/defaults/AGENTS.md
+@@ -340,6 +340,10 @@ Properties any node can have:
+ - Root only: `"link_handlers": ["my-browser", "my-viewer"]` chooses which mods
+   handle Ctrl-clicks (Cmd-clicks on macOS) in terminals, in order. Clone a
+   shipped layout before adding link handlers.
++- Root only: `"terminal_image_viewer": "image-preview"` names the mod that
++  opens when someone double-clicks a picture inside a terminal. Omit it to
++  leave those clicks to the terminal. The mod reads the picture through
++  `terminalImageFile`; an older app ignores this key.
+ - Root only: `"toast": "my-toast"` chooses the mod that shows notifications
+   (Herdr's own and every `notify()`), in place of the shipped `toast`; an
+   unknown mod logs a warning and falls back to `toast`. It gets the same
+@@ -1421,6 +1425,14 @@ All of it is in `herdr.d.ts`. In short:
+   `terminalRows(terminal, from, count)` reads up to 128 terminal rows with their cell
+   text, widths and wraps for copy-mode motions and searches, or returns null without
+   an attached view. Reading rows does not subscribe to terminal output.
++  `terminalImageFile(pane, image, generation)` writes a terminal's retained Kitty
++  image to `data/image-preview/` and resolves with `{path, width, height}`, or
++  null when that upload is gone or is over 16384 px a side / 40 megapixels.
++  `imageFile(path, {on})` does the same for a local PNG, JPEG, WebP, GIF or BMP
++  file; the file form also caps the file at 16 MiB and refuses remote paths.
++  Missing/oversized terminal uploads resolve null; unreadable files, or a PNG
++  copy over 16 MiB, reject. Preview bitmaps reserve a shared 256 MiB budget;
++  terminal copies live in a locked per-run cache folder and expire with it.
+   For composition navigation: `run("pane.focus", {terminal: nextAddress})`.
+   Terminal copy/paste and implicit right-click routing follow the focused block.
+ - Floating: `placement()` (null unless this copy floats).
+diff --git a/defaults/herdr.d.ts b/defaults/herdr.d.ts
+index f2fe5cf..5bdd15f 100644
+--- a/defaults/herdr.d.ts
++++ b/defaults/herdr.d.ts
+@@ -31,6 +31,34 @@ export function readTextFile(path: string, options?: { on?: string | null }): Pr
+  * Rejects on a stale snapshot; existing files are replaced atomically. */
+ export function writeTextFile(path: string, text: string, expected: string | null): Promise<null>;
+ 
++/** A terminal image written where `image(path)` can load it. */
++export interface PreviewImage {
++  /** Relative to `appHome()`, with `/` separators. */
++  path: string;
++  /** Full pixels, not the placement's size on screen. */
++  width: number;
++  height: number;
++}
++
++/**
++ * Copies a terminal's retained Kitty image under `appHome()` for
++ * `image()`, resolving with its path and size, or null once the terminal no
++ * longer holds that upload, or when it is too large (over 16384 px on a side
++ * or 40 megapixels). `pane` and the image id/generation are the
++ * `terminal_image_viewer` props a terminal image double-click opens the viewer
++ * with. Rejects when the image cannot be encoded, its PNG copy exceeds 16 MiB,
++ * or 256 MiB of preview bitmaps are already reserved by other previews.
++ */
++export function terminalImageFile(pane: string, image: number, generation: number): Promise<PreviewImage | null>;
++
++/**
++ * Copies a local PNG, JPEG, WebP, GIF or BMP under `appHome()` for `image()`,
++ * resolving with its path and full pixel size, or null when the format is not
++ * one of those. Rejects if the file cannot be read or is over 16 MiB / 40 MP.
++ * `on`: another machine is refused (the overlay draws on this one).
++ */
++export function imageFile(path: string, options?: { on?: string | null }): Promise<PreviewImage | null>;
++
+ /** The agents people can start from a menu (entries with `run` in programs.json), most picked
+  *  first, and whether each is installed: asked of the shell agents start in (on another machine,
+  *  `on`, its login/interactive shell when supported), at most once a minute per machine.
+diff --git a/src/SKILL.md b/src/SKILL.md
+index 8f7b5c2..290ba85 100644
+--- a/src/SKILL.md
++++ b/src/SKILL.md
+@@ -196,7 +196,9 @@ those files or the generated guide. The app rewrites them on start.
+ - Mods live in `mods/<name>/` with `main.js` for a view or `link.js` for
+   Ctrl/Cmd-clicked terminal links. They are trusted JavaScript with command
+   and network access. `mod.json` declares link rules. A personal layout's
+-  root `link_handlers` array selects the mods and their order. An optional
++  root `link_handlers` array selects the mods and their order; root
++  `terminal_image_viewer` names the mod that opens on a terminal picture
++  double-click. An optional
+   `palette` list in `mod.json` adds named actions to the command palette.
+   `"focusable": true` in `mod.json` lets `pane.go` move onto a copy; it receives
+   `"focus"` from `nextCommand()` and focuses its own keyboard handle.
+diff --git a/src/image_preview.rs b/src/image_preview.rs
+new file mode 100644
+index 0000000..0857631
+--- /dev/null
++++ b/src/image_preview.rs
+@@ -0,0 +1,850 @@
++//! Files the image preview overlay can show.
++//!
++//! On Unix a per-run `owner` file is locked so one app instance never deletes
++//! another live instance's copies. Other platforms have no advisory lock here;
++//! they leave another run's directory alone only while it is younger than the
++//! creation grace, so concurrent instances are not protected on those systems.
++//!
++//! The GPUI asset loader only reads images from inside the app's own folder,
++//! so terminal pixels and files elsewhere are copied there first. Copies are
++//! content-named, written atomically, and pruned on every write: a preview
++//! never needs to keep a file open, and a closed preview can drop its
++//! `RenderImage` while the copy stays reusable for the next open.
++
++use serde_json::{Value, json};
++use std::fs::File;
++use std::hash::{Hash, Hasher};
++use std::path::{Path, PathBuf};
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU64, Ordering};
++use std::time::{Duration, SystemTime};
++
++/// One image the overlay can load through `image(path)`.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct ImageInfo {
++    /// Relative to the app's folder, with `/` separators (`image()` takes it).
++    pub path: String,
++    pub width: u32,
++    pub height: u32,
++}
++
++impl ImageInfo {
++    pub fn json(&self) -> Value {
++        json!({ "path": self.path, "width": self.width, "height": self.height })
++    }
++}
++
++/// A decoded terminal image can be much larger than the file a screenshot
++/// came from; these keep one open from pinning gigabytes.
++pub const MAX_SIDE: u32 = 16_384;
++pub const MAX_PIXELS: u64 = 40_000_000;
++/// Copies are loaded by the mod asset loader, which caps one asset at 16 MiB.
++pub const MAX_ASSET_BYTES: u64 = 16 << 20;
++/// Image files are copied as they are, so the cap is on the original bytes.
++pub const MAX_FILE_BYTES: u64 = MAX_ASSET_BYTES;
++const TOO_LARGE: &str = "image preview exceeds the size limit";
++const CACHE_DIR: &str = "data/image-preview";
++const CACHE_BUDGET: u64 = 128 << 20;
++/// A file copy can always be made again from its original path; keep it only
++/// long enough to make repeat opens cheap, not as a durable image store.
++const CACHE_AGE: Duration = Duration::from_secs(60 * 60);
++/// Terminal copies are only valid for this process run; do not keep them
++/// around as if they were reusable files.
++const TERMINAL_CACHE_AGE: Duration = Duration::from_secs(15 * 60);
++/// Each app run owns one directory. A held OS lock on its `owner` file proves
++/// the run is live; a lock that can be taken means the run exited or crashed.
++/// PID checks alone would be unsafe because PIDs are reused.
++const RUN_PREFIX: &str = "run-";
++/// A run creates its owner file just after its directory. Do not treat that
++/// brief unlocked window as a crash; older unlocked directories are leftovers.
++const RUN_START_GRACE: Duration = Duration::from_secs(60);
++/// A just-written copy may still be in flight to another overlay; a fresh
++/// prune must not delete it before that overlay has read it.
++const CACHE_GRACE: Duration = Duration::from_secs(3);
++
++struct Instance {
++    dir: PathBuf,
++    /// Held for the life of the process; dropping it releases the run lease.
++    _owner: File,
++}
++
++static INSTANCE: OnceLock<Option<Instance>> = OnceLock::new();
++
++pub fn cache_dir() -> PathBuf {
++    super::mods::app_dir().join(CACHE_DIR)
++}
++
++/// Pixels copied out of the terminal and encoded are held in memory at the
++/// same time. Cap the sum, not just the worker count: eight 40 MP bitmaps
++/// would otherwise be more than a gigabyte.
++const PIXEL_BUDGET: u64 = 256 << 20;
++static PIXELS_IN_FLIGHT: AtomicU64 = AtomicU64::new(0);
++
++/// A reserved share of [`PIXEL_BUDGET`], released when encoding finishes.
++pub struct PixelLease {
++    bytes: u64,
++}
++
++impl Drop for PixelLease {
++    fn drop(&mut self) {
++        PIXELS_IN_FLIGHT.fetch_sub(self.bytes, Ordering::AcqRel);
++    }
++}
++
++/// Reserve room before copying a terminal bitmap. Returns `None` when another
++/// preview is using the budget; the caller reports that instead of allocating.
++pub fn reserve_pixels(width: u32, height: u32) -> Option<PixelLease> {
++    if checked(width, height).is_err() {
++        return None;
++    }
++    let bytes = u64::from(width) * u64::from(height) * 4;
++    let mut current = PIXELS_IN_FLIGHT.load(Ordering::Acquire);
++    loop {
++        if current.saturating_add(bytes) > PIXEL_BUDGET {
++            return None;
++        }
++        match PIXELS_IN_FLIGHT.compare_exchange_weak(current, current + bytes, Ordering::AcqRel, Ordering::Acquire) {
++            Ok(_) => return Some(PixelLease { bytes }),
++            Err(now) => current = now,
++        }
++    }
++}
++
++fn checked(width: u32, height: u32) -> Result<(), String> {
++    if width == 0 || height == 0 {
++        return Err("the image has no pixels".into());
++    }
++    if width > MAX_SIDE || height > MAX_SIDE || u64::from(width) * u64::from(height) > MAX_PIXELS {
++        return Err(format!("the image is too large ({width}×{height})"));
++    }
++    Ok(())
++}
++
++fn relative(name: &str) -> String {
++    format!("{CACHE_DIR}/{name}")
++}
++
++fn run_name() -> String {
++    format!("{RUN_PREFIX}{:016x}", run_salt())
++}
++
++#[cfg(unix)]
++fn try_lock(owner: &File) -> std::io::Result<bool> {
++    use std::os::fd::AsRawFd;
++    // SAFETY: `owner` is an open file and flock only inspects its descriptor.
++    let result = unsafe { libc::flock(owner.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
++    if result == 0 {
++        return Ok(true);
++    }
++    let error = std::io::Error::last_os_error();
++    if error.raw_os_error() == Some(libc::EWOULDBLOCK) {
++        return Ok(false);
++    }
++    Err(error)
++}
++
++#[cfg(not(unix))]
++fn try_lock(_owner: &File) -> std::io::Result<bool> {
++    // Windows never had a shipped image-preview build; the Unix lease is the
++    // supported path. Keep the fallback conservative: an unremovable run dir
++    // is safer than deleting another live instance's copies.
++    Ok(false)
++}
++
++fn create_instance_at(base: &Path, name: &str) -> Result<Instance, String> {
++    let dir = base.join(name);
++    ensure_cache_dir(&dir)?;
++    let owner_path = dir.join("owner");
++    let mut options = std::fs::OpenOptions::new();
++    options.read(true).write(true).create(true).truncate(false);
++    #[cfg(unix)]
++    {
++        use std::os::unix::fs::OpenOptionsExt;
++        options.mode(0o600);
++    }
++    let owner = options.open(&owner_path).map_err(|e| format!("could not open the image-cache lease: {e}"))?;
++    if !try_lock(&owner).map_err(|e| format!("could not lock the image-cache lease: {e}"))? {
++        return Err("another app run already owns this image cache".into());
++    }
++    use std::io::Write;
++    let _ = writeln!(&owner, "{}", std::process::id());
++    restrict(&owner_path).map_err(|e| format!("could not secure the image-cache lease: {e}"))?;
++    Ok(Instance { dir, _owner: owner })
++}
++
++/// A run directory is live while its owner file is locked. Missing or
++/// unlocked owner files are crash leftovers and safe to remove.
++fn run_is_live(dir: &Path) -> bool {
++    let Ok(owner) = File::open(dir.join("owner")) else { return false };
++    match try_lock(&owner) {
++        Ok(acquired) => {
++            // Taking the lock proved nobody else holds it. Dropping the probe
++            // releases it again before any cleanup touches the directory.
++            !acquired
++        },
++        Err(_) => true,
++    }
++}
++
++fn instance() -> Option<&'static Instance> {
++    INSTANCE
++        .get_or_init(|| create_instance_at(&cache_dir(), &run_name()).ok())
++        .as_ref()
++}
++
++fn terminal_file_name(pane: &str, image: u32, generation: u64, width: u32, height: u32) -> String {
++    format!(
++        "terminal-{:016x}-{image}-{generation}-{width}x{height}.png",
++        hash(&pane)
++    )
++}
++
++fn usable(path: &Path) -> bool {
++    path.metadata().is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_ASSET_BYTES)
++}
++
++/// A cache entry can be truncated by a crash or edited between runs. Check
++/// the header before handing its path to the renderer; a bad entry is simply
++/// rewritten (terminal) or copied again (file).
++fn loadable(path: &Path, expected: Option<(u32, u32)>) -> bool {
++    usable(path)
++        && image::ImageReader::open(path)
++            .ok()
++            .and_then(|reader| reader.into_dimensions().ok())
++            .is_some_and(|(width, height)| {
++                checked(width, height).is_ok() && expected.is_none_or(|want| want == (width, height))
++            })
++}
++
++/// Ghostty's image generation counter starts at 1 in every process. A cached
++/// copy from a previous run would otherwise alias the same pane/image pair;
++/// the process salt makes the name unique to this run.
++fn run_salt() -> u64 {
++    static SALT: OnceLock<u64> = OnceLock::new();
++    *SALT.get_or_init(|| {
++        let nanos = SystemTime::now()
++            .duration_since(SystemTime::UNIX_EPOCH)
++            .map(|d| d.as_nanos() as u64)
++            .unwrap_or(0);
++        nanos.rotate_left(17) ^ u64::from(std::process::id())
++    })
++}
++
++fn terminal_name(pane: &str, image: u32, generation: u64, width: u32, height: u32) -> String {
++    format!(
++        "{}/{}",
++        run_name(),
++        terminal_file_name(pane, image, generation, width, height)
++    )
++}
++
++/// A previously written terminal copy, if it is still loadable. Checking this
++/// before copying pixels keeps repeat opens off the terminal render thread.
++pub fn terminal_cached(pane: &str, image: u32, generation: u64, width: u32, height: u32) -> Option<ImageInfo> {
++    checked(width, height).ok()?;
++    instance()?;
++    let name = terminal_name(pane, image, generation, width, height);
++    loadable(&cache_dir().join(&name), Some((width, height))).then(|| ImageInfo {
++        path: relative(&name),
++        width,
++        height,
++    })
++}
++
++fn hash<T: Hash>(value: &T) -> u64 {
++    let mut hasher = std::collections::hash_map::DefaultHasher::new();
++    value.hash(&mut hasher);
++    hasher.finish()
++}
++
++fn part_path(path: &Path) -> PathBuf {
++    static NEXT: AtomicU64 = AtomicU64::new(0);
++    let dir = path.parent().unwrap_or_else(|| Path::new("."));
++    let stamp = SystemTime::now()
++        .duration_since(SystemTime::UNIX_EPOCH)
++        .map(|d| d.as_nanos())
++        .unwrap_or(0);
++    let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
++    dir.join(format!(".part-{}-{stamp}-{sequence}", std::process::id()))
++}
++
++fn move_atomic(from: &Path, to: &Path) -> std::io::Result<()> {
++    if std::fs::rename(from, to).is_ok() {
++        return Ok(());
++    }
++    // Windows refuses rename-over-existing; copy is not atomic, but the
++    // destination is a content/identity-named cache copy and can be replaced.
++    std::fs::copy(from, to)?;
++    std::fs::remove_file(from)
++}
++
++fn restrict(path: &Path) -> std::io::Result<()> {
++    #[cfg(unix)]
++    {
++        use std::os::unix::fs::PermissionsExt;
++        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
++    }
++    #[cfg(not(unix))]
++    let _ = path;
++    Ok(())
++}
++
++fn ensure_cache_dir(dir: &Path) -> Result<(), String> {
++    #[cfg(unix)]
++    {
++        use std::os::unix::fs::DirBuilderExt;
++        use std::os::unix::fs::PermissionsExt;
++        // These are screenshots from the person's terminal. Keep them private
++        // even when the app folder is shared or created with a loose umask.
++        std::fs::DirBuilder::new()
++            .recursive(true)
++            .mode(0o700)
++            .create(dir)
++            .map_err(|e| format!("could not create the image cache: {e}"))?;
++        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
++            .map_err(|e| format!("could not secure the image cache: {e}"))?;
++    }
++    #[cfg(not(unix))]
++    std::fs::create_dir_all(dir).map_err(|e| format!("could not create the image cache: {e}"))?;
++    Ok(())
++}
++
++fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
++    let mut options = std::fs::OpenOptions::new();
++    // A unique part name must never truncate someone else's in-flight write.
++    options.write(true).create_new(true);
++    #[cfg(unix)]
++    {
++        use std::os::unix::fs::OpenOptionsExt;
++        options.mode(0o600);
++    }
++    options.open(path)
++}
++
++/// A writer that refuses an encode as soon as it would cross the asset cap,
++/// instead of writing a 100 MB part file and rejecting it afterwards.
++struct CappedWriter<W> {
++    inner: W,
++    written: u64,
++    limit: u64,
++}
++
++impl<W> CappedWriter<W> {
++    fn new(inner: W, limit: u64) -> Self {
++        Self { inner, written: 0, limit }
++    }
++}
++
++impl<W: std::io::Write> std::io::Write for CappedWriter<W> {
++    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
++        if self.written.saturating_add(buf.len() as u64) > self.limit {
++            return Err(std::io::Error::new(std::io::ErrorKind::Other, TOO_LARGE));
++        }
++        let written = self.inner.write(buf)?;
++        self.written = self.written.saturating_add(written as u64);
++        Ok(written)
++    }
++
++    fn flush(&mut self) -> std::io::Result<()> {
++        self.inner.flush()
++    }
++}
++
++fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
++    let dir = path.parent().ok_or("the cache path has no folder")?;
++    ensure_cache_dir(dir)?;
++    let part = part_path(path);
++    use std::io::Write;
++    let mut file = create_private(&part).map_err(|e| format!("could not write the image copy: {e}"))?;
++    file.write_all(bytes).map_err(|e| format!("could not write the image copy: {e}"))?;
++    if let Err(e) = move_atomic(&part, path) {
++        let _ = std::fs::remove_file(&part);
++        return Err(format!("could not place the image copy: {e}"));
++    }
++    Ok(())
++}
++
++/// Encodes a terminal image's BGRA pixels as an RGBA PNG and returns its
++/// cache path. `pixels` is consumed: the red and blue bytes are swapped in
++/// place, so the caller's copy is not needed after this.
++pub fn terminal_png(
++    pane: &str,
++    image: u32,
++    generation: u64,
++    width: u32,
++    height: u32,
++    mut pixels: Vec<u8>,
++) -> Result<ImageInfo, String> {
++    checked(width, height)?;
++    if pixels.len() != width as usize * height as usize * 4 {
++        return Err("the terminal image pixels are incomplete".into());
++    }
++    let name = terminal_name(&pane, image, generation, width, height);
++    if instance().is_none() {
++        return Err("could not create the image-cache lease".into());
++    }
++    let path = cache_dir().join(&name);
++    if path.is_file() {
++        if loadable(&path, Some((width, height))) {
++            prune(Some(&path));
++            return Ok(ImageInfo {
++                path: relative(&name),
++                width,
++                height,
++            });
++        }
++        let _ = std::fs::remove_file(&path);
++    }
++    for px in pixels.chunks_exact_mut(4) {
++        px.swap(0, 2);
++    }
++    ensure_cache_dir(path.parent().unwrap_or(&cache_dir()))?;
++    let part = part_path(&path);
++    let encoded = (|| {
++        let file = create_private(&part)?;
++        let writer = CappedWriter::new(std::io::BufWriter::new(file), MAX_ASSET_BYTES);
++        let mut encoder = png::Encoder::new(writer, width, height);
++        encoder.set_color(png::ColorType::Rgba);
++        encoder.set_depth(png::BitDepth::Eight);
++        let mut writer = encoder.write_header()?;
++        writer.write_image_data(&pixels)?;
++        writer.finish()?;
++        Ok::<(), Box<dyn std::error::Error>>(())
++    })();
++    if let Err(error) = encoded {
++        let _ = std::fs::remove_file(&part);
++        if error.to_string().contains(TOO_LARGE) {
++            return Err(format!("the preview is larger than {} MiB", MAX_ASSET_BYTES >> 20));
++        }
++        return Err(format!("could not encode the image: {error}"));
++    }
++    if !usable(&part) {
++        let _ = std::fs::remove_file(&part);
++        return Err(format!(
++            "the preview is larger than {} MiB",
++            MAX_ASSET_BYTES >> 20
++        ));
++    }
++    move_atomic(&part, &path).map_err(|e| {
++        let _ = std::fs::remove_file(&part);
++        format!("could not place the image copy: {e}")
++    })?;
++    prune(Some(&path));
++    Ok(ImageInfo {
++        path: relative(&name),
++        width,
++        height,
++    })
++}
++
++/// Copies a local PNG, JPEG, WebP, GIF or BMP into the cache and returns its
++/// pixel size. `Ok(None)` means the file is not one of those formats; `Err`
++/// means it could not be read or is too large.
++pub fn file_image(path: &str) -> Result<Option<ImageInfo>, String> {
++    use std::io::Read;
++    let mut options = std::fs::OpenOptions::new();
++    options.read(true);
++    #[cfg(unix)]
++    {
++        use std::os::unix::fs::OpenOptionsExt;
++        // The path can become a pipe between the check and the open.
++        options.custom_flags(libc::O_NONBLOCK);
++    }
++    let file = options.open(path).map_err(|e| format!("{path}: {e}"))?;
++    let meta = file.metadata().map_err(|e| format!("{path}: {e}"))?;
++    if !meta.is_file() {
++        return Ok(None);
++    }
++    if meta.len() > MAX_FILE_BYTES {
++        return Err(format!(
++            "the image is larger than {} MiB",
++            MAX_FILE_BYTES >> 20
++        ));
++    }
++    let mut bytes = Vec::with_capacity(meta.len() as usize);
++    file.take(MAX_FILE_BYTES + 1)
++        .read_to_end(&mut bytes)
++        .map_err(|e| format!("{path}: {e}"))?;
++    if bytes.len() as u64 > MAX_FILE_BYTES {
++        return Err(format!(
++            "the image is larger than {} MiB",
++            MAX_FILE_BYTES >> 20
++        ));
++    }
++    let format = match image::guess_format(&bytes) {
++        Ok(format) => format,
++        Err(_) => {
++            // A file that claims to be an image but has no readable header is
++            // damaged, not an unsupported text file. Say which it is.
++            let ext = Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
++            if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp") {
++                return Err("this image file is damaged or empty".into());
++            }
++            return Ok(None);
++        }
++    };
++    let extension = match format {
++        image::ImageFormat::Png => "png",
++        image::ImageFormat::Jpeg => "jpg",
++        image::ImageFormat::WebP => "webp",
++        image::ImageFormat::Gif => "gif",
++        image::ImageFormat::Bmp => "bmp",
++        _ => return Ok(None),
++    };
++    let (width, height) = image::ImageReader::with_format(std::io::Cursor::new(&bytes), format)
++        .into_dimensions()
++        .map_err(|e| format!("could not read the image size: {e}"))?;
++    checked(width, height)?;
++    let name = format!("file-{:016x}-{width}x{height}.{extension}", hash(&bytes));
++    let copy = cache_dir().join(&name);
++    if !loadable(&copy, None) {
++        write_atomic(&copy, &bytes)?;
++        prune(Some(&copy));
++    } else {
++        prune(Some(&copy));
++    }
++    Ok(Some(ImageInfo {
++        path: relative(&name),
++        width,
++        height,
++    }))
++}
++
++/// Keeps the cache bounded. Only this run's terminal copies and the shared
++/// file copies may be evicted here; another live run's directory is left
++/// untouched. Failures are ignored: an old copy is harmless, and a preview
++/// must not fail because cleanup could not run.
++fn prune(keep: Option<&Path>) {
++    prune_at(&cache_dir(), instance().map(|run| run.dir.as_path()), keep);
++}
++
++fn prune_at(base: &Path, own_run: Option<&Path>, keep: Option<&Path>) {
++    let Ok(entries) = std::fs::read_dir(base) else {
++        return;
++    };
++    let now = SystemTime::now();
++    // (modified, bytes, path, is the copy this write just returned)
++    let mut files: Vec<(SystemTime, u64, PathBuf, bool)> = Vec::new();
++    let mut other_bytes = 0u64;
++    let mut collect = |path: PathBuf, meta: std::fs::Metadata, own: bool| {
++        if !meta.is_file() {
++            return;
++        }
++        let Some(name) = path.file_name().and_then(|name| name.to_str()) else { return };
++        if name == "owner" || name.starts_with(".part-") {
++            // A live encode has no lock we can see. Leave parts alone here;
++            // startup cleanup removes ones old enough to be abandoned.
++            return;
++        }
++        #[cfg(unix)]
++        {
++            use std::os::unix::fs::PermissionsExt;
++            // Copies from an older build or a loose umask get corrected here.
++            if meta.permissions().mode() & 0o077 != 0 {
++                if let Err(error) = restrict(&path) {
++                    tracing::warn!("cannot restrict image cache {}: {error}", path.display());
++                }
++            }
++        }
++        let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
++        let age = now.duration_since(modified).unwrap_or_default();
++        let max_age = if own || name.starts_with("terminal-") { TERMINAL_CACHE_AGE } else { CACHE_AGE };
++        let is_keep = keep.is_some_and(|keep| keep == path);
++        if age > max_age && !is_keep {
++            let _ = std::fs::remove_file(&path);
++            return;
++        }
++        files.push((modified, meta.len(), path, is_keep));
++    };
++    for entry in entries.flatten() {
++        let path = entry.path();
++        let Ok(meta) = entry.metadata() else { continue };
++        if meta.is_dir() {
++            if own_run.is_some_and(|own| own == path) {
++                let Ok(run_entries) = std::fs::read_dir(&path) else { continue };
++                for run_entry in run_entries.flatten() {
++                    let run_path = run_entry.path();
++                    let Ok(run_meta) = run_entry.metadata() else { continue };
++                    collect(run_path, run_meta, true);
++                }
++            } else if let Some(name) = path.file_name().and_then(|name| name.to_str())
++                && name.starts_with(RUN_PREFIX)
++            {
++                // Count another live run's directory against the shared target,
++                // but never evict from it. Its own next write trims its half.
++                let Ok(run_entries) = std::fs::read_dir(&path) else { continue };
++                for run_entry in run_entries.flatten() {
++                    if run_entry.metadata().is_ok_and(|meta| meta.is_file()) {
++                        other_bytes = other_bytes.saturating_add(run_entry.metadata().map_or(0, |meta| meta.len()));
++                    }
++                }
++            }
++            continue;
++        }
++        collect(path, meta, false);
++    }
++    files.sort_by(|a, b| b.0.cmp(&a.0));
++    let mut kept = other_bytes;
++    for (modified, size, path, is_keep) in files {
++        kept = kept.saturating_add(size);
++        // A copy written moments ago may still be on its way to the renderer;
++        // leave it alone. Older copies are evicted once the budget is crossed.
++        let recent = now.duration_since(modified).unwrap_or_default() < CACHE_GRACE;
++        if kept > CACHE_BUDGET && !recent && !is_keep {
++            if std::fs::remove_file(&path).is_ok() {
++                kept = kept.saturating_sub(size);
++            }
++        }
++    }
++}
++
++/// Removes run directories whose owner lease is no longer held, plus legacy
++/// copies from app versions that had no per-run directory. File copies keep
++/// their normal age-based retention. Called once before the main window opens.
++pub fn cleanup_stale() {
++    cleanup_stale_at(&cache_dir());
++}
++
++fn cleanup_stale_at(base: &Path) {
++    let Ok(entries) = std::fs::read_dir(base) else { return };
++    let now = SystemTime::now();
++    for entry in entries.flatten() {
++        let path = entry.path();
++        let Some(name) = path.file_name().and_then(|name| name.to_str()) else { continue };
++        let Ok(meta) = entry.metadata() else { continue };
++        if meta.is_dir() && name.starts_with(RUN_PREFIX) {
++            // A locked owner means another live app run. Never sweep it; its
++            // copies may still be open in a preview there. The age guard covers
++            // the instant between creating the directory and taking its lock.
++            let age = now.duration_since(meta.modified().unwrap_or(SystemTime::UNIX_EPOCH)).unwrap_or_default();
++            if !run_is_live(&path) && age > RUN_START_GRACE {
++                let _ = std::fs::remove_dir_all(&path);
++            }
++            continue;
++        }
++        if !meta.is_file() {
++            continue;
++        }
++        let age = now.duration_since(meta.modified().unwrap_or(SystemTime::UNIX_EPOCH)).unwrap_or_default();
++        // New terminal copies live inside a run directory, so a root-level
++        // terminal file can only be a legacy crash leftover.
++        let remove = if name.starts_with(".part-") || name.starts_with("terminal-") {
++            age > TERMINAL_CACHE_AGE
++        } else {
++            age > CACHE_AGE
++        };
++        if remove {
++            let _ = std::fs::remove_file(path);
++        }
++    }
++    prune_at(base, None, None);
++}
++
++/// Normal quit: remove this run's short-lived terminal copies immediately.
++/// A crash leaves the directory behind; the next start finds its lease free.
++pub fn cleanup_own() {
++    if let Some(run) = INSTANCE.get().and_then(Option::as_ref) {
++        let _ = std::fs::remove_dir_all(&run.dir);
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn temp(name: &str) -> PathBuf {
++        std::env::temp_dir().join(format!("herdr-image-preview-{}-{name}", std::process::id()))
++    }
++
++    #[test]
++    fn terminal_names_include_identity_and_run() {
++        let a = terminal_name("pane-a", 7, 1, 360, 220);
++        let b = terminal_name("pane-b", 7, 1, 360, 220);
++        let c = terminal_name("pane-a", 8, 1, 360, 220);
++        let d = terminal_name("pane-a", 7, 2, 360, 220);
++        assert_ne!(a, b);
++        assert_ne!(a, c);
++        assert_ne!(a, d);
++        assert!(a.starts_with(&format!("{RUN_PREFIX}{:016x}/terminal-", run_salt())));
++        assert!(a.ends_with("-7-1-360x220.png"));
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn cleanup_keeps_a_live_run_and_removes_a_crashed_one() {
++        let base = temp("runs");
++        let _ = std::fs::remove_dir_all(&base);
++        let live = create_instance_at(&base, "run-live").unwrap();
++        let dead_dir = base.join("run-dead");
++        {
++            let _dead = create_instance_at(&base, "run-dead").unwrap();
++        }
++        std::fs::write(live.dir.join("terminal-keep.png"), b"live").unwrap();
++        std::fs::write(dead_dir.join("terminal-dead.png"), b"dead").unwrap();
++        let old = SystemTime::now() - RUN_START_GRACE - Duration::from_secs(1);
++        std::fs::File::open(&dead_dir)
++            .unwrap()
++            .set_times(std::fs::FileTimes::new().set_modified(old))
++            .unwrap();
++        cleanup_stale_at(&base);
++        assert!(live.dir.join("terminal-keep.png").exists(), "live run was swept");
++        assert!(!dead_dir.exists(), "crashed run was kept");
++        drop(live);
++        std::fs::File::open(base.join("run-live"))
++            .unwrap()
++            .set_times(std::fs::FileTimes::new().set_modified(old))
++            .unwrap();
++        cleanup_stale_at(&base);
++        assert!(!base.join("run-live").exists(), "released run was kept");
++        let _ = std::fs::remove_dir_all(&base);
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn another_run_counts_against_the_budget_without_being_deleted() {
++        let base = temp("prune-budget");
++        let _ = std::fs::remove_dir_all(&base);
++        let own = create_instance_at(&base, "run-own").unwrap();
++        let other = create_instance_at(&base, "run-other").unwrap();
++        let other_file = other.dir.join("terminal-other.png");
++        let sparse = std::fs::File::create(&other_file).unwrap();
++        sparse.set_len(CACHE_BUDGET + 1).unwrap();
++        drop(sparse);
++        let own_file = own.dir.join("terminal-own.png");
++        std::fs::write(&own_file, b"own").unwrap();
++        let old = SystemTime::now() - CACHE_GRACE - Duration::from_secs(1);
++        std::fs::File::open(&own_file)
++            .unwrap()
++            .set_times(std::fs::FileTimes::new().set_modified(old))
++            .unwrap();
++        prune_at(&base, Some(&own.dir), None);
++        assert!(other_file.exists(), "another run's copy was deleted");
++        assert!(!own_file.exists(), "our own old copy should yield to the shared budget");
++        drop(own);
++        drop(other);
++        let _ = std::fs::remove_dir_all(&base);
++    }
++
++    #[test]
++    fn pixel_budget_is_reserved_and_released() {
++        let first = reserve_pixels(8_000, 5_000).expect("the first large preview fits");
++        assert!(reserve_pixels(8_000, 5_000).is_none(), "the budget was oversubscribed");
++        drop(first);
++        assert!(reserve_pixels(100, 100).is_some(), "dropping a lease did not release it");
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn pruning_counts_but_does_not_delete_another_live_run() {
++        let base = temp("prune-runs");
++        let _ = std::fs::remove_dir_all(&base);
++        let own = create_instance_at(&base, "run-own").unwrap();
++        let other = create_instance_at(&base, "run-other").unwrap();
++        let other_file = other.dir.join("terminal-other.png");
++        std::fs::write(&other_file, b"other").unwrap();
++        prune_at(&base, Some(&own.dir), None);
++        assert!(other_file.exists(), "another live run's copy was deleted");
++        drop(own);
++        drop(other);
++        let _ = std::fs::remove_dir_all(&base);
++    }
++
++    #[test]
++    fn part_names_are_unique() {
++        let path = temp("parts").join("final.png");
++        assert_ne!(part_path(&path), part_path(&path));
++    }
++
++    #[test]
++    fn atomic_move_replaces_an_existing_cache_copy() {
++        let path = temp("atomic");
++        let _ = std::fs::remove_dir_all(&path);
++        std::fs::create_dir_all(&path).unwrap();
++        let from = path.join("from");
++        let to = path.join("to");
++        std::fs::write(&from, b"new").unwrap();
++        std::fs::write(&to, b"old").unwrap();
++        move_atomic(&from, &to).unwrap();
++        assert_eq!(std::fs::read(&to).unwrap(), b"new");
++        assert!(!from.exists());
++        let _ = std::fs::remove_dir_all(&path);
++    }
++
++    #[test]
++    fn oversized_images_are_refused() {
++        assert!(checked(0, 10).is_err());
++        assert!(checked(MAX_SIDE + 1, 1).is_err());
++        assert!(checked(10_000, 10_000).is_err());
++        assert!(checked(100, 100).is_ok());
++    }
++
++    #[test]
++    fn unsupported_files_are_absent_not_errors() {
++        let path = temp("notes.txt");
++        std::fs::write(&path, b"not a picture").unwrap();
++        assert_eq!(file_image(path.to_str().unwrap()), Ok(None));
++        let _ = std::fs::remove_file(path);
++    }
++
++    #[test]
++    fn oversized_file_is_refused_before_reading() {
++        let path = temp("huge.png");
++        let file = std::fs::File::create(&path).unwrap();
++        file.set_len(MAX_FILE_BYTES + 1).unwrap();
++        drop(file);
++        let error = file_image(path.to_str().unwrap()).unwrap_err();
++        assert!(error.contains("larger"), "{error}");
++        let _ = std::fs::remove_file(path);
++    }
++
++    #[test]
++    fn damaged_image_extensions_are_errors() {
++        let path = temp("notes.png");
++        std::fs::write(&path, b"not a png").unwrap();
++        assert!(file_image(path.to_str().unwrap()).is_err());
++        let _ = std::fs::remove_file(path);
++    }
++
++    #[test]
++    fn the_encode_writer_stops_at_the_asset_cap() {
++        use std::io::Write;
++        let mut out = Vec::new();
++        {
++            let mut writer = CappedWriter::new(&mut out, 4);
++            assert!(writer.write_all(b"12345").is_err());
++            assert_eq!(writer.written, 0);
++            writer.write_all(b"1234").unwrap();
++        }
++        assert_eq!(out, b"1234");
++    }
++
++    #[test]
++    fn prune_keeps_the_copy_it_is_about_to_serve() {
++        use std::fs::FileTimes;
++        let base = temp("prune-keep");
++        let _ = std::fs::remove_dir_all(&base);
++        std::fs::create_dir_all(&base).unwrap();
++        let keep = base.join("terminal-keep.png");
++        std::fs::write(&keep, b"png").unwrap();
++        let old = SystemTime::now() - TERMINAL_CACHE_AGE - Duration::from_secs(60);
++        File::open(&keep).unwrap().set_times(FileTimes::new().set_modified(old)).unwrap();
++        prune_at(&base, None, Some(&keep));
++        assert!(keep.exists(), "an old copy being returned must survive prune");
++        let _ = std::fs::remove_dir_all(&base);
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn cache_files_are_private() {
++        use std::os::unix::fs::PermissionsExt;
++        let dir = temp("permissions");
++        let _ = std::fs::remove_dir_all(&dir);
++        ensure_cache_dir(&dir).unwrap();
++        assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
++        let file = dir.join("copy.png");
++        std::fs::write(&file, b"x").unwrap();
++        restrict(&file).unwrap();
++        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
++        let _ = std::fs::remove_dir_all(&dir);
++    }
++}
+diff --git a/src/layout.rs b/src/layout.rs
+index c7d2107..5204cb0 100644
+--- a/src/layout.rs
++++ b/src/layout.rs
+@@ -580,6 +580,10 @@ pub struct Node {
+     /// Root only: the terminal right-click menu's mod (default: `menu`).
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub terminal_menu: Option<String>,
++    /// Root only: the mod double-clicking a terminal image opens. Without it,
++    /// double-clicks are left to the terminal.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub terminal_image_viewer: Option<String>,
+     /// Root only: mods that can handle a terminal link, in order.
+     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+     pub link_handlers: Vec<String>,
+@@ -651,6 +655,7 @@ impl Node {
+             traffic_lights: None,
+             preview: None,
+             terminal_menu: None,
++            terminal_image_viewer: None,
+             link_handlers: Vec::new(),
+             toast: None,
+             window_drag: false,
+@@ -1006,6 +1011,14 @@ pub fn snap(x: f32, y: f32, w: f32, h: f32) -> (Edge, Align) {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn root_image_viewer_survives_a_round_trip() {
++        let source = r#"{"type":"row","children":[],"terminal_image_viewer":"image-preview"}"#;
++        let node: Node = serde_json::from_str(source).unwrap();
++        assert_eq!(node.terminal_image_viewer.as_deref(), Some("image-preview"));
++        assert_eq!(serde_json::to_value(&node).unwrap()["terminal_image_viewer"], "image-preview");
++    }
++
+     #[test]
+     fn layout_options_resolve_only_matching_values() {
+         let source = serde_json::json!({
+diff --git a/src/main.rs b/src/main.rs
+index 59d36d3..1f35598 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -8,6 +8,7 @@ mod control;
+ mod core_bin;
+ mod files;
+ mod hc;
++mod image_preview;
+ mod keys;
+ mod layout;
+ mod layout_sync;
+@@ -231,6 +232,7 @@ fn main() {
+                     }
+                 }
+                 mods::finish_shared();
++                image_preview::cleanup_own();
+                 telemetry::quit();
+                 let _ = update::apply();
+                 async {}
+@@ -258,7 +260,8 @@ fn main() {
+ 
+ /// The main window, on a connected core.
+ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiver<mods::Request>, cx: &mut App) {
+-            let (window_bounds, display_id) = place::initial(cx);
++    image_preview::cleanup_stale();
++    let (window_bounds, display_id) = place::initial(cx);
+             let options = WindowOptions {
+                 window_bounds: Some(window_bounds),
+                 display_id,
+diff --git a/src/mods.rs b/src/mods.rs
+index fcbe5c5..b2655b7 100644
+--- a/src/mods.rs
++++ b/src/mods.rs
+@@ -1384,6 +1384,62 @@ fn module(inst: Instance, copy: u64) -> HostModule {
+                 Ok(text.map(HostValue::from).unwrap_or(HostValue::Null))
+             })
+         })
++        .async_function("terminalImageFile", |a| {
++            let pane = a.string(0)?.to_owned();
++            let image = a.get(1).and_then(HostValue::as_number).filter(|n| *n >= 0.0 && *n <= u32::MAX as f64).ok_or_else(|| HostError::new("image must be an image id"))? as u32;
++            let generation = a.get(2).and_then(HostValue::as_number).filter(|n| *n >= 0.0).ok_or_else(|| HostError::new("generation must be a number"))? as u64;
++            let cached = herdr_shell::with_current_app(|cx| {
++                let view = PANE_VIEWS.with_borrow(|views| views.get(&pane).and_then(|view| view.upgrade()));
++                view.and_then(|view| view.read(cx).cached_image(&pane, image, generation))
++            }).flatten();
++            // `with_current_app` is only valid in this synchronous host call.
++            // Copy the bitmap here (the unavoidable first-open cost) and keep
++            // the PNG encoding on the image task.
++            let dimensions = if cached.is_none() {
++                herdr_shell::with_current_app(|cx| {
++                    let view = PANE_VIEWS.with_borrow(|views| views.get(&pane).and_then(|view| view.upgrade()));
++                    view.and_then(|view| view.read(cx).image_size(image, generation))
++                }).flatten()
++            } else {
++                None
++            };
++            let lease = dimensions.and_then(|(width, height)| crate::image_preview::reserve_pixels(width, height));
++            let over_budget = cached.is_none() && dimensions.is_some() && lease.is_none();
++            let pixels = if cached.is_none() && !over_budget {
++                herdr_shell::with_current_app(|cx| {
++                    let view = PANE_VIEWS.with_borrow(|views| views.get(&pane).and_then(|view| view.upgrade()));
++                    view.and_then(|view| view.read(cx).image_pixels(image, generation))
++                }).flatten()
++            } else {
++                None
++            };
++            Ok(async move {
++                if let Some(info) = cached {
++                    return Ok(to_host(&info.json()));
++                }
++                if over_budget {
++                    return Err(HostError::new("too many large image previews are loading; close one and retry"));
++                }
++                image_task(move || {
++                    let _lease = lease;
++                    let Some((width, height, bgra)) = pixels else { return Ok(HostValue::Null) };
++                    crate::image_preview::terminal_png(&pane, image, generation, width, height, bgra).map(|info| to_host(&info.json()))
++                }).await
++            })
++        })
++        .async_function("imageFile", |a| {
++            let path = a.string(0)?.to_owned();
++            let on = opt_str(a.get(1), "on");
++            if checking() { tracing::warn!("check: mod read image `{path}`; the copy lands for real"); }
++            Ok(image_task(move || {
++                // The overlay loads through this machine's GPUI; a remote picture
++                // would need a copy protocol of its own.
++                if on.as_deref().is_some_and(|machine| !machine.is_empty()) {
++                    return Err("images on another machine can't be previewed here".into());
++                }
++                crate::image_preview::file_image(&path).map(|info| info.map(|info| to_host(&info.json())).unwrap_or(HostValue::Null))
++            }))
++        })
+         .async_function("writeTextFile", |a| {
+             let expected = a.get(2).and_then(|v| match v { HostValue::Str(s) => Some(s.clone()), _ => None });
+             let path = a.string(0)?.to_owned();
+@@ -1783,6 +1839,47 @@ pub fn check_link_mod(dir: &Path) -> anyhow::Result<bool> {
+     Ok(handles_links)
+ }
+ 
++/// Image files are written and encoded off the UI thread: a terminal image
++/// can be tens of megabytes, and a preview should not stall a frame.
++fn image_task<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> impl std::future::Future<Output = Result<T, HostError>> + Send {
++    static ACTIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
++    const MAX_TASKS: usize = 8;
++    let (tx, rx) = async_channel::bounded(1);
++    if ACTIVE.fetch_add(1, std::sync::atomic::Ordering::AcqRel) >= MAX_TASKS {
++        ACTIVE.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
++        let _ = tx.send_blocking(Err("too many image previews are loading; close one and retry".into()));
++    } else {
++        struct Done;
++        impl Drop for Done {
++            fn drop(&mut self) {
++                ACTIVE.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
++            }
++        }
++        let done = Done;
++        #[cfg(not(test))]
++        {
++            let fallback = tx.clone();
++            let run = move || {
++                let _ = tx.send_blocking(work());
++                drop(done);
++            };
++            if let Err(error) = std::thread::Builder::new().name("image-preview".into()).spawn(run) {
++                let _ = fallback.send_blocking(Err(format!("could not start the image worker: {error}")));
++            }
++        }
++        // As in `exec_future`: a GPUI test cannot be woken from a foreign thread.
++        #[cfg(test)]
++        {
++            let _ = tx.send_blocking(work());
++            drop(done);
++        }
++    }
++    async move {
++        let result = rx.recv().await.map_err(|_| HostError::new("the image worker was lost"))?;
++        result.map_err(HostError::new)
++    }
++}
++
+ fn picked_files(paths: Option<Vec<PathBuf>>) -> herdr_shell::HostResult {
+     let Some(paths) = paths.filter(|paths| !paths.is_empty()) else {
+         return Ok(HostValue::Null);
+diff --git a/src/mods/render_tests.rs b/src/mods/render_tests.rs
+index 6e27679..6229cf1 100644
+--- a/src/mods/render_tests.rs
++++ b/src/mods/render_tests.rs
+@@ -226,6 +226,9 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
+     module = module.async_function("feedbackPickImages", |_| Ok(async { Ok(HostValue::Array(vec![])) }));
+     module = module.async_function("knownAgents", |_| Ok(async { Ok(HostValue::Array(vec![])) }));
+     module = module.async_function("pickFolder", |_| Ok(async { Ok(HostValue::Null) }));
++    for name in ["terminalImageFile", "imageFile"] {
++        module = module.async_function(name, |_| Ok(std::future::ready(Ok(HostValue::Null))));
++    }
+     module = module.async_function("pickFiles", |_| Ok(async { Ok(HostValue::Null) }));
+     module = module.async_function("nextCommand", |_| Ok(std::future::pending::<herdr_shell::HostResult>()));
+     module = module.cancellable_async_function("watchFolder", HostValue::Array(vec![]), |_| Ok(std::future::pending::<herdr_shell::HostResult>()));
+diff --git a/src/terminal.rs b/src/terminal.rs
+index 0bcc60e..d9db197 100644
+--- a/src/terminal.rs
++++ b/src/terminal.rs
+@@ -113,6 +113,8 @@ pub enum TerminalEvent {
+     ContextMenu(Point<Pixels>),
+     /// Something the person asked for failed: an error toast.
+     Notice { title: String, body: String },
++    /// A double-click landed on a kitty image: full image size in device px.
++    ImageDoubleClick { image: u32, generation: u64, width: u32, height: u32 },
+ }
+ 
+ /// Rows of scrollback history as Ghostty's scrollbar reports them. `from_bottom`
+@@ -165,6 +167,8 @@ struct Grid {
+     told_display: Option<DisplayFacts>,
+     /// Top-left of the cell grid in window coordinates, from the last paint.
+     origin: Point<Pixels>,
++    /// The pane's painted area in window coordinates, for image hit testing.
++    bounds: Bounds<Pixels>,
+     buttons_down: Vec<MouseButton>,
+     /// Kitty images uploaded for drawing, by (image, generation, source rect).
+     images: HashMap<(u32, u64, [u32; 4]), Arc<RenderImage>>,
+@@ -214,6 +218,8 @@ pub struct TerminalView {
+     link_click_resolver: Option<Task<()>>,
+     /// Right-clicks go to the program when it takes the mouse (Shift: the menu).
+     pub right_click_to_program: bool,
++    /// The layout names a viewer mod, so a double-click on a picture is ours.
++    pub image_viewer: bool,
+     /// Files on their way to this terminal's machine for over a second: what
+     /// the pane says meanwhile, by send.
+     sending: Vec<(u64, &'static str)>,
+@@ -386,6 +392,7 @@ impl TerminalView {
+             link_resolver: None,
+             link_click_resolver: None,
+             right_click_to_program: false,
++            image_viewer: false,
+             sending: Vec::new(),
+             grid: Rc::new(RefCell::new(Grid {
+                 padding: None,
+@@ -399,6 +406,7 @@ impl TerminalView {
+                 vt_cell: (9, 18),
+                 told_display: None,
+                 origin: Point::default(),
++                bounds: Bounds::default(),
+                 buttons_down: Vec::new(),
+                 images: HashMap::new(),
+                 hover: None,
+@@ -1228,6 +1236,37 @@ impl TerminalView {
+         self.grid.borrow().vt.text_rows(from, count)
+     }
+ 
++    /// A copy already on disk for this visible upload. The size lookup and any
++    /// path check are cheap; the pixel copy below is what this avoids.
++    pub fn cached_image(&self, pane: &str, image: u32, generation: u64) -> Option<crate::image_preview::ImageInfo> {
++        let g = self.grid.borrow();
++        let (width, height) = g.vt.image_size(image)?;
++        if g.vt.image_generation(image) != Some(generation) {
++            return None;
++        }
++        crate::image_preview::terminal_cached(pane, image, generation, width, height)
++    }
++
++    /// A full kitty image's pixels (BGRA), only while `generation` is still
++    /// current. Used by the Mod API's terminal image preview.
++    pub fn image_size(&self, image: u32, generation: u64) -> Option<(u32, u32)> {
++        let g = self.grid.borrow();
++        (g.vt.image_generation(image) == Some(generation)).then(|| g.vt.image_size(image)).flatten()
++    }
++
++    pub fn image_pixels(&self, image: u32, generation: u64) -> Option<(u32, u32, Vec<u8>)> {
++        let g = self.grid.borrow();
++        let (width, height) = g.vt.image_size(image)?;
++        if width == 0 || height == 0
++            || width > crate::image_preview::MAX_SIDE
++            || height > crate::image_preview::MAX_SIDE
++            || u64::from(width) * u64::from(height) > crate::image_preview::MAX_PIXELS
++        {
++            return None;
++        }
++        g.vt.image_bgra_versioned(image, generation, [0, 0, width, height])
++    }
++
+     /// History scroll metrics for mods (`panes().scroll`). None on the alternate screen.
+     pub fn scroll_metrics(&self) -> Option<ScrollMetrics> {
+         let g = self.grid.borrow();
+@@ -1284,6 +1323,34 @@ impl TerminalView {
+         true
+     }
+ 
++    /// The topmost kitty image under a window point, if any. Only the part
++    /// actually painted counts: a placement scrolled half out is hit where it
++    /// shows, and a pane's edges clip what runs past them.
++    fn image_at(&self, pos: Point<Pixels>) -> Option<vt::Placement> {
++        let g = self.grid.borrow();
++        if !g.bounds.contains(&pos) {
++            return None;
++        }
++        let (x, y) = (f32::from(pos.x - g.origin.x), f32::from(pos.y - g.origin.y));
++        // The pane's padding belongs to the frame, not to a picture at (0, 0).
++        if x < 0.0 || y < 0.0 {
++            return None;
++        }
++        let (cell_width, cell_height, scale) = (f32::from(g.cell.width), f32::from(g.cell.height), g.scale);
++        let placement = image_hit(&g.vt.placements(), x, y, cell_width, cell_height, scale)?;
++        // A picture below the text layer can have text painted over it. That
++        // text keeps its double-click selection; only blank cells belong to the
++        // picture. z=0 paints above text, so it stays clickable like z>0.
++        if placement.z < 0 && cell_width > 0.0 && cell_height > 0.0 {
++            let col = (x / cell_width) as u16;
++            let row = (y / cell_height) as u16;
++            if g.vt.viewport_row(row).is_some_and(|cells| cell_has_text(&cells, col as usize)) {
++                return None;
++            }
++        }
++        Some(placement)
++    }
++
+     /// The pointer is over the pane: pressing or letting go of the link key redraws it.
+     pub fn hovered(&self) -> bool {
+         self.grid.borrow().hover.is_some()
+@@ -1789,6 +1856,23 @@ fn link_mods(m: &Modifiers) -> bool {
+     key && !m.alt && !m.shift
+ }
+ 
++/// The topmost placement under a point in the grid's content pixels. Placements
++/// are sorted by z, so the last one wins where pictures overlap.
++fn cell_has_text(cells: &[vt::Cell], col: usize) -> bool {
++    if cells.get(col).is_some_and(|cell| !cell.text.trim().is_empty()) {
++        return true;
++    }
++    // The tail cell of a wide glyph carries no text; the leading cell does.
++    col > 0 && cells.get(col - 1).is_some_and(|cell| cell.wide && !cell.text.trim().is_empty())
++}
++
++fn image_hit(placements: &[vt::Placement], x: f32, y: f32, cell_width: f32, cell_height: f32, scale: f32) -> Option<vt::Placement> {
++    placements.iter().rev().find(|p| {
++        let [px, py, width, height] = p.pixel_geometry(cell_width, cell_height, scale);
++        x >= px && x < px + width && y >= py && y < py + height
++    }).cloned()
++}
++
+ fn local(g: &Grid, p: Point<Pixels>) -> (f32, f32) {
+     (f32::from(p.x - g.origin.x).max(0.0), f32::from(p.y - g.origin.y).max(0.0))
+ }
+@@ -2777,6 +2861,7 @@ fn paint_grid(bounds: Bounds<Pixels>, grid: &Rc<RefCell<Grid>>, focused: bool, f
+     let origin = bounds.origin + point(px(pad_x), px(pad_y + (spare / 2.0).floor()));
+     let origin = point(snap(origin.x), snap(origin.y));
+     g.origin = origin;
++    g.bounds = bounds;
+     let placements = g.vt.placements();
+     let mut images = Vec::new();
+     let mut keep = std::collections::HashSet::new();
+@@ -3274,6 +3359,20 @@ impl Render for TerminalView {
+                     return;
+                 }
+                 drop(g);
++                // A double-click on a picture is the picture's, not the text's or
++                // the program's: the first press still went where it would have.
++                let plain = !ev.modifiers.shift && !ev.modifiers.alt && !ev.modifiers.control && !ev.modifiers.platform;
++                if ev.click_count == 2
++                    && plain
++                    && this.image_viewer
++                    && let Some(p) = this.image_at(ev.position)
++                {
++                    let (width, height) = this.grid.borrow().vt.image_size(p.image).unwrap_or((p.width, p.height));
++                    this.selecting = false;
++                    this.clear_selection(cx);
++                    cx.emit(TerminalEvent::ImageDoubleClick { image: p.image, generation: p.generation, width, height });
++                    return;
++                }
+                 if this.mouse(GHOSTTY_MOUSE_ACTION_PRESS, Some(ev.button), ev.position, ev.modifiers) {
+                     // The program took the click: Herdr's old selection ends, so a copy can't repeat it.
+                     this.clear_selection(cx);
+@@ -6417,3 +6516,64 @@ mod tests {
+         assert!(vt.viewport_row(2).is_none());
+     }
+ }
++
++#[cfg(test)]
++mod image_hit_tests {
++    use super::{cell_has_text, image_hit};
++    use crate::vt::Placement;
++
++    fn placement(image: u32, col: i32, row: i32, width: u32, height: u32, cell_pixels: Option<[u32; 2]>, z: i32) -> Placement {
++        Placement {
++            image,
++            generation: 1,
++            col,
++            row,
++            width,
++            height,
++            source: [0, 0, width, height],
++            offset: [0, 0],
++            cell_pixels,
++            z,
++        }
++    }
++
++    #[test]
++    fn text_cells_take_precedence_over_background_pictures() {
++        let mut cells = vec![crate::vt::Cell::default(); 3];
++        assert!(!cell_has_text(&cells, 1));
++        assert!(!cell_has_text(&cells, 9));
++        cells[1].text = "word".into();
++        assert!(cell_has_text(&cells, 1));
++        cells[1].text = "   ".into();
++        assert!(!cell_has_text(&cells, 1));
++        // A wide glyph's right-hand tail cell is still that glyph's text.
++        cells[0].text = "字".into();
++        cells[0].wide = true;
++        assert!(cell_has_text(&cells, 1));
++    }
++
++    #[test]
++    fn direct_placements_are_hit_in_device_pixels() {
++        let p = placement(7, 2, 1, 100, 40, None, 0);
++        // 10x20 cells at scale 2: the direct placement covers 50x20 logical px at (20, 20).
++        assert_eq!(image_hit(&[p.clone()], 20.0, 20.0, 10.0, 20.0, 2.0).map(|p| p.image), Some(7));
++        assert_eq!(image_hit(&[p.clone()], 69.9, 39.9, 10.0, 20.0, 2.0).map(|p| p.image), Some(7));
++        assert!(image_hit(&[p], 70.0, 40.0, 10.0, 20.0, 2.0).is_none());
++    }
++
++    #[test]
++    fn virtual_placements_use_cell_pixels() {
++        let p = placement(9, 1, 1, 40, 60, Some([10, 20]), 0);
++        // Cells are 10x20: the placeholder spans 4 cells by 3 cells.
++        assert_eq!(image_hit(&[p.clone()], 10.0, 20.0, 10.0, 20.0, 1.5).map(|p| p.image), Some(9));
++        assert_eq!(image_hit(&[p.clone()], 49.0, 79.0, 10.0, 20.0, 1.5).map(|p| p.image), Some(9));
++        assert!(image_hit(&[p], 50.0, 80.0, 10.0, 20.0, 1.5).is_none());
++    }
++
++    #[test]
++    fn the_topmost_of_overlapping_pictures_wins() {
++        let low = placement(1, 0, 0, 40, 40, Some([10, 20]), 0);
++        let high = placement(2, 1, 0, 20, 20, Some([10, 20]), 5);
++        assert_eq!(image_hit(&[low, high], 15.0, 10.0, 10.0, 20.0, 1.0).map(|p| p.image), Some(2));
++    }
++}
+diff --git a/src/vt.rs b/src/vt.rs
+index 14c1416..037c2fe 100644
+--- a/src/vt.rs
++++ b/src/vt.rs
+@@ -1033,22 +1033,74 @@ impl Vt {
+             }
+             let mut out = Vec::with_capacity((sw * sh * 4) as usize);
+             for y in sy..sy + sh {
+-                for x in sx..sx + sw {
+-                    let i = ((y * w + x) as usize) * bpp;
+-                    let p = px.get(i..i + bpp)?;
+-                    let (r, g, b, a) = match bpp {
+-                        4 => (p[0], p[1], p[2], p[3]),
+-                        3 => (p[0], p[1], p[2], 255),
+-                        2 => (p[0], p[0], p[0], p[1]),
+-                        _ => (p[0], p[0], p[0], 255),
+-                    };
+-                    out.extend_from_slice(&[b, g, r, a]);
++                if bpp == 4 {
++                    // The common terminal format: copy a whole row, then swap
++                    // red and blue in place. One extend per row instead of one
++                    // per pixel keeps 40 MP previews off the UI thread's back.
++                    let start = ((y * w + sx) as usize) * 4;
++                    let end = start + (sw as usize) * 4;
++                    let src = px.get(start..end)?;
++                    let out_start = out.len();
++                    out.extend_from_slice(src);
++                    for pixel in out[out_start..].chunks_exact_mut(4) {
++                        pixel.swap(0, 2);
++                    }
++                } else {
++                    for x in sx..sx + sw {
++                        let i = ((y * w + x) as usize) * bpp;
++                        let p = px.get(i..i + bpp)?;
++                        let (r, g, b, a) = match bpp {
++                            3 => (p[0], p[1], p[2], 255),
++                            2 => (p[0], p[0], p[0], p[1]),
++                            _ => (p[0], p[0], p[0], 255),
++                        };
++                        out.extend_from_slice(&[b, g, r, a]);
++                    }
+                 }
+             }
+             Some((sw, sh, out))
+         }
+     }
+ 
++    /// The current generation for an id, used to reject a stale preview before
++    /// touching its pixels or a cached copy.
++    pub fn image_generation(&self, id: u32) -> Option<u64> {
++        unsafe {
++            let mut g: GhosttyKittyGraphics = std::ptr::null_mut();
++            ghostty_terminal_get(self.term, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &mut g as *mut _ as *mut c_void);
++            let img = (!g.is_null()).then(|| ghostty_kitty_graphics_image(g, id)).filter(|i| !i.is_null())?;
++            let mut generation = 0u64;
++            ghostty_kitty_graphics_image_get(img, GHOSTTY_KITTY_IMAGE_DATA_GENERATION, &mut generation as *mut _ as *mut c_void);
++            (generation > 0).then_some(generation)
++        }
++    }
++
++    /// A kitty image's full pixel size, if the terminal still holds it.
++    pub fn image_size(&self, id: u32) -> Option<(u32, u32)> {
++        unsafe {
++            let mut g: GhosttyKittyGraphics = std::ptr::null_mut();
++            ghostty_terminal_get(self.term, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &mut g as *mut _ as *mut c_void);
++            let img = (!g.is_null()).then(|| ghostty_kitty_graphics_image(g, id)).filter(|i| !i.is_null())?;
++            let (mut w, mut h) = (0u32, 0u32);
++            ghostty_kitty_graphics_image_get(img, GHOSTTY_KITTY_IMAGE_DATA_WIDTH, &mut w as *mut _ as *mut c_void);
++            ghostty_kitty_graphics_image_get(img, GHOSTTY_KITTY_IMAGE_DATA_HEIGHT, &mut h as *mut _ as *mut c_void);
++            (w > 0 && h > 0).then_some((w, h))
++        }
++    }
++
++    /// `image_bgra`, only while `generation` is current: an id can be reused
++    /// for different pixels, and a stale preview would show the old picture.
++    pub fn image_bgra_versioned(&self, id: u32, generation: u64, source: [u32; 4]) -> Option<(u32, u32, Vec<u8>)> {
++        unsafe {
++            let mut g: GhosttyKittyGraphics = std::ptr::null_mut();
++            ghostty_terminal_get(self.term, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &mut g as *mut _ as *mut c_void);
++            let img = (!g.is_null()).then(|| ghostty_kitty_graphics_image(g, id)).filter(|i| !i.is_null())?;
++            let mut current = 0u64;
++            ghostty_kitty_graphics_image_get(img, GHOSTTY_KITTY_IMAGE_DATA_GENERATION, &mut current as *mut _ as *mut c_void);
++            (current == generation).then(|| self.image_bgra(id, source)).flatten()
++        }
++    }
++
+     /// Feeds one mouse step of a selection gesture (cell + pixel position in the grid).
+     /// Applies the resulting selection; a plain click clears it.
+     pub fn select(&mut self, step: Select, col: u16, row: u16, x: f32, y: f32, cell_w: f32, height: f32) {
+diff --git a/src/window.rs b/src/window.rs
+index 6ee39e0..304432d 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -420,6 +420,9 @@ struct Overlay {
+     /// The app's own screen (a `frame-` mod: What's new, the welcome): only
+     /// its own close ends it, never a layout switch.
+     frame: bool,
++    /// Identity of a terminal picture preview, so repeated double-clicks reuse
++    /// one overlay and a second picture replaces the first.
++    image: Option<String>,
+ }
+ 
+ enum DividerResize {
+@@ -1325,6 +1328,11 @@ impl AppWindow {
+                 self.report_skipped_layout_options(&self.chrome);
+                 self.apply_look(window, cx);
+                 self.sync(window, cx);
++                // A layout edit can add or remove the image viewer without
++                // recreating terminals; refresh their event gate immediately.
++                for t in self.terms.values() {
++                    self.tell_term(&t.view, &t.address, cx);
++                }
+             }
+             Err(e) => {
+                 self.written_layout = text;
+@@ -1794,6 +1802,11 @@ impl AppWindow {
+                 TerminalEvent::ContextMenu(at) => {
+                     this.open_menu("pane", json!({ "pane": block.trim_end_matches(SWAP), "terminal": addr }), Some(*at), window, cx)
+                 }
++                TerminalEvent::ImageDoubleClick { image, generation, width, height } => this.open_image_preview(
++                    // `block` is the visible TerminalView key; a swapped pane holds
++                    // the image in `pane#swap`, not in its hidden base view.
++                    &block, &addr, *image, *generation, *width, *height, window, cx,
++                ),
+                 TerminalEvent::Notice { title, body } => this.error_notice(title, body, window, cx),
+             });
+             let focus = view.read(cx).focus_handle().clone();
+@@ -2498,10 +2511,12 @@ impl AppWindow {
+     fn tell_term(&self, view: &Entity<TerminalView>, addr: &str, cx: &mut Context<Self>) {
+         let cwd = self.cwds.get(addr).map(std::path::PathBuf::from);
+         let to_program = self.live.get(addr).and_then(|r| r.pointer("/labels/herdr.right-click")).and_then(Value::as_str) == Some("program");
++        let image_viewer = self.chrome.terminal_image_viewer.as_deref().is_some_and(|name| !name.is_empty() && self.view_mod(name).is_some());
+         view.update(cx, |v, _| {
+             v.cwd = cwd;
+             v.link_handlers = self.link_handlers.clone();
+             v.right_click_to_program = to_program;
++            v.image_viewer = image_viewer;
+         });
+     }
+ 
+@@ -4210,6 +4225,45 @@ impl AppWindow {
+         self.open_overlay(mods::new_overlay_id(), spec, window, cx);
+     }
+ 
++    /// Double-clicking a terminal picture hands it to the layout's image
++    /// viewer, with the pane and image identity the Mod API reads it by. A
++    /// layout that names none leaves the double-click to the terminal.
++    #[allow(clippy::too_many_arguments)]
++    fn open_image_preview(
++        &mut self,
++        pane: &str,
++        terminal: &str,
++        image: u32,
++        generation: u64,
++        width: u32,
++        height: u32,
++        window: &mut Window,
++        cx: &mut Context<Self>,
++    ) {
++        let Some(name) = self.chrome.terminal_image_viewer.as_deref().filter(|name| !name.is_empty()).map(str::to_owned) else {
++            return;
++        };
++        if self.view_mod(&name).is_none() {
++            tracing::warn!(mod_name = name, "terminal image viewer mod not found");
++            return;
++        }
++        let identity = format!("{pane}:{image}:{generation}");
++        if self.overlays.iter().any(|o| o.image.as_deref() == Some(identity.as_str())) {
++            return;
++        }
++        if let Some(old) = self.overlays.iter().find(|o| o.image.is_some()).map(|o| o.id.clone()) {
++            self.close_overlay(&old, window, cx);
++        }
++        let spec = json!({
++            "mod": name, "kind": "dialog", "frame": "none", "width": 0.94, "height": 0.9,
++            "props": {
++                "mode": "terminal", "pane": pane, "terminal": terminal, "image": image,
++                "generation": generation, "width": width, "height": height,
++            },
++        });
++        self.open_overlay(mods::new_overlay_id(), spec, window, cx);
++    }
++
+     /// The layout's notification mod (`"toast"` on the root), else the shipped `toast`.
+     fn toast_mod(&self) -> &str {
+         let requested = self.chrome.toast.as_deref().unwrap_or("toast");
+@@ -4257,6 +4311,16 @@ impl AppWindow {
+         if !props.is_object() {
+             props = json!({});
+         }
++        let image = (props.get("mode").and_then(Value::as_str) == Some("terminal"))
++            .then(|| {
++                Some(format!(
++                    "{}:{}:{}",
++                    props.get("pane")?.as_str()?,
++                    props.get("image")?.as_u64()?,
++                    props.get("generation")?.as_u64()?
++                ))
++            })
++            .flatten();
+         props["overlay"] = json!(id);
+         let num = |k: &str, d: f32| spec.get(k).and_then(Value::as_f64).map_or(d, |v| v as f32);
+         let bundled_toast = kind == OverlayKind::Toast && name == "toast";
+@@ -4318,6 +4382,7 @@ impl AppWindow {
+             place,
+             key: key.clone(),
+             frame: spec.get("mod").and_then(Value::as_str).is_some_and(|m| m.starts_with("frame-")),
++            image,
+         });
+         if let Some(k) = &key {
+             if spec.get("keep").and_then(Value::as_bool) == Some(true) {
+@@ -5953,6 +6018,7 @@ fn dock(root: &mut Node, block: Node, place: &str, wrapper_id: String) {
+     let mut old = std::mem::replace(root, Node::new("", Kind::Row { children: vec![] }));
+     let toast = old.toast.take();
+     let terminal_menu = old.terminal_menu.take();
++    let terminal_image_viewer = old.terminal_image_viewer.take();
+     let link_handlers = std::mem::take(&mut old.link_handlers);
+     let options = old.options.take();
+     let children = if first { vec![block, old] } else { vec![old, block] };
+@@ -5960,6 +6026,7 @@ fn dock(root: &mut Node, block: Node, place: &str, wrapper_id: String) {
+     wrapper.options = options;
+     wrapper.toast = toast;
+     wrapper.terminal_menu = terminal_menu;
++    wrapper.terminal_image_viewer = terminal_image_viewer;
+     wrapper.link_handlers = link_handlers;
+     wrapper.divider = Some(Divider { width: 1.0, color: "border".into(), hover: None, active: None });
+     *root = wrapper;

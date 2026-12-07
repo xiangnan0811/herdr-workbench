@@ -2,13 +2,14 @@
 // belongs in the code editor it can open.
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex, Editor, EditorState, Scrollbar, v_virtual_list } from "gpui-base";
-import { appHome, exec, focused, layout, panes, readTextFile, setShared, shared, theme, window } from "herdr";
+import { appHome, closeOverlay, exec, focused, layout, openOverlay, panes, readTextFile, setShared, shared, theme, window } from "herdr";
 import {
   baseName,
   buildRows,
   fileLinesOf,
   hunkKey,
   isImage,
+  isPreviewImage,
   isMarkdown,
   REFERENCE,
   languageOf,
@@ -484,6 +485,23 @@ export const viewerMethods = {
     });
   },
 
+  // The same overlay a terminal's pictures open in: one preview, two doors.
+  openImagePreview() {
+    const file = this.file;
+    if (!file || file.on || !isPreviewImage(file.path)) return;
+    const prior = shared("image-preview.open");
+    if (prior) closeOverlay(prior);
+    const opened = openOverlay({
+      mod: "image-preview",
+      kind: "dialog",
+      frame: "none",
+      width: 0.94,
+      height: 0.9,
+      props: { mode: "file", path: file.path, on: null, from: "files" },
+    });
+    setShared("image-preview.open", opened);
+  },
+
   // Another machine's file isn't on this one to load.
   imageView() {
     if (this.file.on) return Message("Images on another machine can't be shown here.");
@@ -826,6 +844,15 @@ export const viewerMethods = {
               this.setViewer(this.viewerId, { preview: false });
               cx.notify();
             },
+          }),
+        ),
+      )
+      .when(Boolean(file && !file.on && isPreviewImage(file.path)), (el) =>
+        el.child(
+          TextButton({
+            id: "viewer-image-preview",
+            label: "Preview",
+            onClick: () => this.openImagePreview(),
           }),
         ),
       )

@@ -24,7 +24,8 @@ Run from a clean checkout, not from the live Herdr config:
 
 - [ ] `git status --short` is clean except intentional release files.
 - [ ] `npm run ci` passes: tests, mod/layout/license checks, working-tree privacy,
-      Git-history privacy.
+      Git-history privacy, and a fresh-clone apply-check of the pinned native
+      image-preview patch.
 - [ ] `node maintenance/check-mods.mjs --rehearse` passes against Herdr 0.1.20.
 - [ ] Patches apply to the pinned upstream trees; `mods/` matches the result.
 - [ ] `RECIPE.md` follows the exact six sections and can rebuild the layout.

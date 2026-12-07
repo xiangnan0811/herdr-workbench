@@ -9,6 +9,9 @@
 ## Local changes
 
 - `views/ui.js` input fields use the theme background as fill and the theme `input` color as a border.
+- `views/viewer.js` adds a Preview action for local PNG/JPEG/WebP/GIF/BMP
+  images; it opens the `image-preview` overlay instead of duplicating zoom and
+  pan. SVG stays in the existing viewer because the preview decoder lacks it.
 
 ## Redistribution
 

@@ -4,6 +4,27 @@
     "repo": "https://github.com/herdrdev/herdr-app",
     "license": "Apache-2.0"
   },
+  "nativePatch": {
+    "version": "0.1.20",
+    "repo": "https://github.com/herdrdev/herdr-app",
+    "commit": "4db83ff8e282aa4fb2fbfb35b7b3b9b302dd525e",
+    "patch": "maintenance/patches/upstream/image-preview.patch",
+    "files": [
+      "Cargo.toml",
+      "api/herdr.d.ts",
+      "defaults/AGENTS.md",
+      "defaults/herdr.d.ts",
+      "src/image_preview.rs",
+      "src/layout.rs",
+      "src/SKILL.md",
+      "src/main.rs",
+      "src/mods.rs",
+      "src/mods/render_tests.rs",
+      "src/terminal.rs",
+      "src/vt.rs",
+      "src/window.rs"
+    ]
+  },
   "repos": {
     "munza/herdr-mods": {
       "commit": "35425e69d48523e8d90cfb7611524b0af8827e24",

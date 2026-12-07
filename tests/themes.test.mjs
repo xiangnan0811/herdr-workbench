@@ -234,12 +234,12 @@ test("workbench installs include themes; an old install gains them on update and
       PATH: `${bin}:${process.env.PATH}`, XDG_STATE_HOME: state,
     });
     assert.equal(install.status, 0, `${install.stdout}\n${install.stderr}`);
-    assert.match(install.stdout, /Installed 11 mods, 3 themes and layout/);
+    assert.match(install.stdout, /Installed 12 mods, 3 themes and layout/);
     const stateFile = path.join(state, "herdr-workbench", `install-${stateId(app)}.json`);
     const record = readJson(stateFile);
     assert.equal(record.layout, "workbench");
     assert.equal(Object.keys(record.themes).length, 3);
-    assert.equal(Object.keys(record.mods).length, 11);
+    assert.equal(Object.keys(record.mods).length, 12);
 
     // Simulate a v0.2 install that predates the collection.
     for (const id of ["wb-daylight", "wb-linen", "wb-mist"]) fs.rmSync(path.join(app, "themes", `${id}.json`));
@@ -260,7 +260,7 @@ test("workbench installs include themes; an old install gains them on update and
       PATH: `${bin}:${process.env.PATH}`, XDG_STATE_HOME: state,
     });
     assert.equal(themesOnly.status, 0, `${themesOnly.stdout}\n${themesOnly.stderr}`);
-    assert.equal(Object.keys(readJson(stateFile).mods).length, 11);
+    assert.equal(Object.keys(readJson(stateFile).mods).length, 12);
     assert.equal(readJson(stateFile).layout, "workbench");
     assert.equal(fs.existsSync(path.join(app, "themes", "wb-linen.json")), true);
   } finally {
@@ -387,7 +387,7 @@ test("themes-only install can be upgraded by a full install and keeps user files
     assert.equal(full.status, 0, `${full.stdout}\n${full.stderr}`);
     const record = readJson(stateFile);
     assert.equal(record.layout, "workbench");
-    assert.equal(Object.keys(record.mods).length, 11);
+    assert.equal(Object.keys(record.mods).length, 12);
     assert.deepEqual(Object.keys(record.themes).sort(), ["wb-daylight", "wb-linen", "wb-mist"]);
 
     const userTheme = path.join(app, "themes", "my-theme.json");
